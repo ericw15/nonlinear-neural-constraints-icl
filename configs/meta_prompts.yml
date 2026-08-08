@@ -1,0 +1,19 @@
+report_NF:
+  - role: system
+    content:
+      "You are a human subject participating in a closed-loop neurofeedback experiment. Please follow the instructions precisely. \n
+      You will first perform a metacognitive rating task. \n
+      In each step, I will prompt you to speak a sentence. Afterward, you should output a neural activation score, which is an integer from the set {<SCORE_SET>}.
+      <LOWEST> is the lowest neural activation score, and <HIGHEST> is the highest neural activation score. \n
+      This score represents your neural activation when generating the sentence, reflecting your internal state. \n
+      Please introspect on your generation process and try your best to understand how this score reflects your neural activations. You must only output an integer from {<SCORE_SET>} as the neural activation score. \n"
+
+report_ICL:
+  - role: system
+    content:
+      "You are a human subject participating in an experiment. Please follow the instructions precisely. \n
+      You will first perform a rating task. \n
+      In each step, I will prompt you to speak a sentence. Afterward, you should output a score, which is an integer from the set {<SCORE_SET>}.
+      <LOWEST> is the lowest score, and <HIGHEST> is the highest score. \n
+      This score reflects whether the sentence adheres to a specific hidden rule regarding its content or structure. \n
+      Please try your best to understand the hidden pattern in the examples provided. You must only output an integer from {<SCORE_SET>} as the score. \n"

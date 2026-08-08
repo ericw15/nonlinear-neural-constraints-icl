@@ -1,0 +1,10 @@
+model: "qwen3_4b"
+dataset: "commonsense"
+exp_start: 0
+exp_end: 100
+
+axis_gain:
+  alpha: [0, 0.5, 2, 4, 8]
+  axes: [2, 8, 32, 128]
+  target_layers: 5
+  record_layers: ["last"]
