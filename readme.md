@@ -1,8 +1,6 @@
 # Neural Constraints of In-Context Learning
 
-Learn, predict, and control LLM neurofeedback scores from hidden states.
-
-This project studies the interaction between in-weight learning (IWL), in-context learning (ICL), and LLM metacognition: can an LLM learn the mapping from its own neural activations to neurofeedback labels through ICL?
+Official code repository for [Large language models reorganize representational geometry during in-context learning](https://arxiv.org/abs/2605.28854)..
 
 ## Architecture
 
