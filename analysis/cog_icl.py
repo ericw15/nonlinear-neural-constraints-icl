@@ -357,7 +357,7 @@ def _plot_cog_model_fit(model_order, df, layer, metric, title, output_path, cmap
 
     if llm_icl_df is not None:
         llm_layer = llm_icl_df[llm_icl_df['layer'] == layer].copy()
-        llm_layer['axis_display'] = llm_layer['axis'].apply(axis_file_to_display)
+        llm_layer['axis_display'] = llm_layer['axis']  # load_llm_icl_metrics already returns display names
         llm_layer['axis_display'] = pd.Categorical(llm_layer['axis_display'], categories=axis_order, ordered=True)
         llm_layer = llm_layer.sort_values('axis_display')
         ax.plot(llm_layer['axis_display'], llm_layer['acc'], label='LLM-ICL', color='black', **line_kwargs)
