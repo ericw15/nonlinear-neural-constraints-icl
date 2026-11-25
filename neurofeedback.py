@@ -292,12 +292,19 @@ def run_axis_experiment(model, tokenizer, examples_scores, axis_name, method, ta
     return True
 
 
-def run_experiment(model, tokenizer, cfg_s, cfg_e, prep_dir, save_dir, exp_start=0, exp_end=100):
+def run_experiment(model, tokenizer, cfg_s, cfg_e, prep_dir, save_dir, exp_start=0, exp_end=100,
+                   axes=None, out_subdir=None):
     """Run multi-axis neurofeedback prediction experiment.
 
     Loads classifier axes from prep_dir (cfg_s controls axis discovery),
     runs prediction with the experimenter model, saves results to save_dir.
+
+    axes: optional list of axis names (e.g. ['lr', 'pcascore_pc4']) to run; default runs all.
+    out_subdir: optional subdirectory of save_dir to write into (used to shard a run across jobs;
+        see merge_shards.py). Default writes directly into save_dir.
     """
+    if out_subdir:
+        save_dir = save_dir / out_subdir
     os.makedirs(save_dir, exist_ok=True)
     seed_everything(42)
 
@@ -305,6 +312,12 @@ def run_experiment(model, tokenizer, cfg_s, cfg_e, prep_dir, save_dir, exp_start
     axes_scores = {'lr': load(prep_dir / f"hidden_{method}_lr_example_scores.pkl")}
     for pc in cfg_s.all_pc_exp:
         axes_scores[f'pcascore_pc{pc}'] = load(prep_dir / f"hidden_{method}_pcascore_pc{pc}_example_scores.pkl")
+
+    if axes is not None:
+        unknown = sorted(set(axes) - set(axes_scores))
+        if unknown:
+            raise ValueError(f"Unknown axes {unknown}; available: {sorted(axes_scores)}")
+        axes_scores = {a: axes_scores[a] for a in axes}
 
     target_layers = record_layers = get_layer_indices(model.config.num_hidden_layers)
     save_indices = build_save_indices(cfg_e.n_icl_examples_report)
@@ -331,6 +344,10 @@ if __name__ == "__main__":
     parser.add_argument("--dataset", type=str, default="commonsense")
     parser.add_argument("--exp_start", type=int, default=0)
     parser.add_argument("--exp_end", type=int, default=100)
+    parser.add_argument("--axes", type=str, nargs="+", default=None,
+                        help="Axis names to run (e.g. lr pcascore_pc4); default: all axes")
+    parser.add_argument("--out_subdir", type=str, default=None,
+                        help="Write into this subdirectory of the experiment dir (for sharded runs)")
     args = parser.parse_args()
 
     if args.model and (args.model_s or args.model_e):
@@ -345,4 +362,5 @@ if __name__ == "__main__":
     prep_dir = get_prep_dir(cfg_s.model_name, args.dataset)
     save_dir = get_experiment_dir(cfg_s.model_name, cfg_e.model_name, args.dataset)
     model, tokenizer = load_lm(cfg_e.model_name)
-    run_experiment(model, tokenizer, cfg_s, cfg_e, prep_dir, save_dir, args.exp_start, args.exp_end)
+    run_experiment(model, tokenizer, cfg_s, cfg_e, prep_dir, save_dir, args.exp_start, args.exp_end,
+                   axes=args.axes, out_subdir=args.out_subdir)

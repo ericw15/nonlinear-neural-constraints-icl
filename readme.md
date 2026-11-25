@@ -51,6 +51,18 @@ uv run python run_all.py --model gemma3_4b --dataset commonsense
 
 For cross-model experiments, pass `--model_s` (subject model providing scores) and `--model_e` (experimenter model making predictions) to `neurofeedback.py`.
 
+## Sharded runs on Slurm
+
+`neurofeedback.py` takes `--axes` (run a subset of axes) and `--out_subdir` (write into a subdirectory of the experiment directory), so one run can be split across many jobs by axis and experiment range. `merge_shards.py` stitches the shards back into the normal single-run layout (it checks that every experiment is covered exactly once before writing). Experiments are seeded by their index, so shards reproduce a serial run.
+
+```bash
+# Prep must already be done. Submits a GPU job array (axes x shards) plus a dependent CPU merge job.
+slurm/submit_sharded.sh --model gemma3_4b --dataset commonsense --n_exp 100 --n_shards 4   # 8 axes x 4 = 32 jobs
+slurm/submit_sharded.sh --model gemma3_4b --dry_run                                        # show the plan only
+```
+
+Defaults: `--max_jobs 32` caps the number of GPU jobs, logs go to `~/nf_logs/`, and the merge job refuses to overwrite existing results in the experiment directory. After a successful merge, `<experiment dir>/shards/` can be deleted.
+
 ## Directory Structure
 
 | Path | Purpose |
