@@ -314,9 +314,13 @@ def run_experiment(model, tokenizer, cfg_s, cfg_e, prep_dir, save_dir, exp_start
         axes_scores[f'pcascore_pc{pc}'] = load(prep_dir / f"hidden_{method}_pcascore_pc{pc}_example_scores.pkl")
 
     if axes is not None:
-        unknown = sorted(set(axes) - set(axes_scores))
-        if unknown:
-            raise ValueError(f"Unknown axes {unknown}; available: {sorted(axes_scores)}")
+        # Besides the built-in lr/PC axes, any axis with a `hidden_{method}_{axis}_example_scores.pkl` in prep_dir
+        # can be requested (e.g. `xor_pc1_pc2`, built by xor_task.py).
+        for extra in sorted(set(axes) - set(axes_scores)):
+            extra_path = prep_dir / f"hidden_{method}_{extra}_example_scores.pkl"
+            if not extra_path.exists():
+                raise ValueError(f"Unknown axis '{extra}': no scores file {extra_path}; built-in axes: {sorted(axes_scores)}")
+            axes_scores[extra] = load(extra_path)
         axes_scores = {a: axes_scores[a] for a in axes}
 
     target_layers = record_layers = get_layer_indices(model.config.num_hidden_layers)
