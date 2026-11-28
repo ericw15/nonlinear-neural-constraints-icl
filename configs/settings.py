@@ -113,13 +113,31 @@ def normalize_labels(labels: np.ndarray) -> tuple[np.ndarray, int]:
 
 # Axis convention: pc == -1 is the LR axis; pc >= 1 is the corresponding PCA score.
 # LR comes first in every axis list so file and display orderings stay aligned.
-def axis_file_name(pc: int) -> str:
-    """Axis name for file paths: 'lr' for pc == -1, else 'pcascore_pc{pc}'."""
+def _named_axis_display(axis_file: str) -> str:
+    """Display name for a string axis (file) name: 'lr' -> 'LR', 'pcascore_pcN' -> 'PCN',
+    'xor_pc1_pc2' -> 'XOR_PC1_PC2' ('_med' suffix kept); any other name is shown as-is."""
+    if axis_file == 'lr':
+        return 'LR'
+    if axis_file.startswith('pcascore_pc'):
+        return 'PC' + axis_file.removeprefix('pcascore_pc')
+    if axis_file.startswith('xor_'):
+        return '_'.join(p.upper() if p == 'xor' or p.startswith('pc') else p for p in axis_file.split('_'))
+    return axis_file
+
+
+def axis_file_name(pc) -> str:
+    """Axis name for file paths: 'lr' for pc == -1, else 'pcascore_pc{pc}'.
+    A string (e.g. 'xor_pc1_pc2') is already a file name and is returned unchanged."""
+    if isinstance(pc, str):
+        return pc
     return 'lr' if pc == -1 else f'pcascore_pc{pc}'
 
 
-def axis_display_name(pc: int) -> str:
-    """Axis name for display/plotting: 'LR' for pc == -1, else 'PC{pc}'."""
+def axis_display_name(pc) -> str:
+    """Axis name for display/plotting: 'LR' for pc == -1, else 'PC{pc}'.
+    A string is treated as an axis file name (see _named_axis_display)."""
+    if isinstance(pc, str):
+        return _named_axis_display(pc)
     return 'LR' if pc == -1 else f'PC{pc}'
 
 
@@ -134,9 +152,8 @@ def get_axis_display_names(pc_numbers: list) -> list[str]:
 
 
 def axis_file_to_display(axis_file: str) -> str:
-    """File axis name → display name: 'lr' → 'LR', 'pcascore_pcN' → 'PCN'."""
-    pc = -1 if axis_file == 'lr' else int(axis_file.removeprefix('pcascore_pc'))
-    return axis_display_name(pc)
+    """File axis name → display name: 'lr' → 'LR', 'pcascore_pcN' → 'PCN', 'xor_pc1_pc2' → 'XOR_PC1_PC2'."""
+    return _named_axis_display(axis_file)
 
 
 def geometry_csv_name(axis_display: str, target_layer: int) -> str:
