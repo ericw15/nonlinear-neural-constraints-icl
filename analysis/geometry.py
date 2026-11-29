@@ -655,10 +655,36 @@ def main(model: str, dataset: str):
         print(f"Skipping geometry-accuracy correlation (missing: {pred_results_path})")
 
 
+def main_icl_only(model: str, dataset: str, axes_file: list[str]):
+    """ICL-dynamics geometry for an explicit list of axis file names (e.g. ['xor_pc1_pc2']).
+
+    Writes the per-(axis, layer) CSVs and the ICL geometry plots only. It skips the static (no-ICL) geometry and the
+    geometry-vs-accuracy correlation, which are built around the integer LR/PC axes and the cached prediction results.
+    """
+    set_mpl()
+    cfg = load_exp_cfg(model)
+    save_dir = get_experiment_dir(cfg.model_name, cfg.model_name, dataset)
+    compute_icl_geometry_csvs(save_dir, axes_file, overwrite=OVERWRITE)
+
+    store = ExperimentStore(save_dir)
+    target_layers = store.target_layers.tolist()
+    axes_display = [axis_file_to_display(a) for a in axes_file]
+    combined_df = load_geometry_csvs(save_dir, axes_display, target_layers)
+    plot_layer_geometry_axes_by_record_layers(combined_df, axes_display, save_dir)
+    plot_layer_geometry_axes_by_examples(combined_df, axes_display, save_dir)
+    plot_axis_geometry_examples_by_record_layers(combined_df, axes_display, save_dir)
+
+
 if __name__ == "__main__":
     import argparse
     parser = argparse.ArgumentParser()
     parser.add_argument("--model", default="qwen3_4b")
     parser.add_argument("--dataset", default="commonsense")
+    parser.add_argument("--axes", nargs="+", default=None,
+                        help="Axis file names (e.g. xor_pc1_pc2). If given, run ICL-dynamics geometry for just these "
+                             "axes (no static geometry / accuracy correlation); default runs the full LR+PC analysis.")
     args = parser.parse_args()
-    main(args.model, args.dataset)
+    if args.axes:
+        main_icl_only(args.model, args.dataset, args.axes)
+    else:
+        main(args.model, args.dataset)
