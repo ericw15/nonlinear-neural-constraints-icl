@@ -31,16 +31,24 @@ print(get_experiment_dir(m, m, "$DATASET"))
 PY
 )
 echo "model=$MODEL dataset=$DATASET n_exp=$N_EXP shards/axis=$N_SHARDS -> $N_JOBS GPU jobs; save_dir=$SAVE_DIR"
-if [ -e "$SAVE_DIR/scores_lr.npz" ] || [ -d "$SAVE_DIR/shards" ]; then
-  echo "WARNING: $SAVE_DIR already contains results/shards; move them aside first (merge refuses to overwrite)."
+CLASH=""
+for a in "${AXES_ARR[@]}"; do
+  { [ -e "$SAVE_DIR/scores_$a.npz" ] || [ -e "$SAVE_DIR/hiddens_$a.bin" ]; } && CLASH="$CLASH $a"
+done
+[ -d "$SAVE_DIR/shards" ] && CLASH="$CLASH shards/"
+if [ -n "$CLASH" ]; then
+  echo "WARNING: $SAVE_DIR already contains results for:$CLASH; move them aside first (merge refuses to overwrite)."
   [ "$DRY" -eq 1 ] || exit 1
 fi
 [ "$DRY" -eq 1 ] && { echo "dry run: nothing submitted"; exit 0; }
 mkdir -p "$LOG_DIR"
+# Claim the folder now: queued jobs create nothing until they start, so without this a second submission
+# (by anyone, from any session) made before the first job starts would pass the check above.
+mkdir -p "$SAVE_DIR/shards"
 EXPORTS="ALL,REPO=$REPO,MODEL=$MODEL,DATASET=$DATASET,N_EXP=$N_EXP,N_SHARDS=$N_SHARDS,AXES=$AXES,SAVE_DIR=$SAVE_DIR"
 ARR=$(sbatch --parsable --partition="$PARTITION" --gres=gpu:1 --cpus-per-task=4 --mem=28G --time="$TIME" \
       --array=0-$((N_JOBS - 1)) --job-name=nf_shard --output="$LOG_DIR/nf_shard-%A_%a.out" \
-      --export="$EXPORTS" "$REPO/slurm/nf_shard_worker.sh")
+      --export="$EXPORTS" "$REPO/slurm/nf_shard_worker.sh") || { rmdir "$SAVE_DIR/shards" 2>/dev/null; echo "submission failed"; exit 1; }
 echo "submitted GPU array $ARR (tasks 0-$((N_JOBS - 1)))"
 MRG=$(sbatch --parsable --partition=general --cpus-per-task=2 --mem=16G --time=01:00:00 \
       --dependency=afterok:"$ARR" --kill-on-invalid-dep=yes --job-name=nf_merge \
