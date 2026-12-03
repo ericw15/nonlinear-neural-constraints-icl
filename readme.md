@@ -1,6 +1,6 @@
-# Neural Constraints of In-Context Learning
+# Nonlinear Neural Constraints of In-Context Learning
 
-Official code repository for [Large language models reorganize representational geometry during in-context learning](https://arxiv.org/abs/2605.28854)..
+Unofficial fork for [Large language models reorganize representational geometry during in-context learning](https://arxiv.org/abs/2605.28854)..
 
 ## Architecture
 
