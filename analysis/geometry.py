@@ -22,7 +22,8 @@ from tqdm import trange
 from analysis.manifold_snr import pairwise_manifold_snr
 from analysis.manifold_analysis import manifold_analysis_fast as manifold_analysis, _resolve_device
 from analysis.classifiers import load_clf_dispatch
-from configs.settings import get_axis_file_names, get_axis_display_names, axis_display_name, axis_file_to_display, geometry_csv_name
+from configs.settings import get_axis_file_names, get_axis_display_names, axis_display_name, axis_file_to_display, geometry_csv_name, glue_csv_name
+from analysis.glue_metrics import glue_analysis, GLUE_KEYS
 from configs.settings import get_prep_dir, get_experiment_dir, OVERWRITE
 from analysis.plotter import PLOT_PARAMS, set_mpl, plot_line_with_band, legend_handles
 from utils import load_exp_cfg, format_pvalue, ExperimentStore
@@ -301,6 +302,52 @@ def compute_icl_geometry_csvs(save_dir: Path, axes_file: list[str], overwrite: b
             gt_labels = label_scores[:, :, tl_idx]         # (n_exp, 2, n_examples)
             df_icl = analyze_geometry_per_icl_example(h, gt_labels, tl, record_layers, save_indices)
             df_icl.to_csv(save_dir / "geometry" / geometry_csv_name(axis_display, tl), index=False)
+        del hiddens_mm
+
+
+def analyze_glue_per_icl_example(all_hiddens, labels, target_layer, record_layers, save_indices,
+                                 **glue_kw) -> pd.DataFrame:
+    """GLUE metrics (analysis/glue_metrics.py) per ICL position and record layer.
+
+    Same inputs, pooling (experiments x flips) and label split as analyze_geometry_per_icl_example, and the same
+    (target_layer, record_layer, n_examples) keys, so the two CSVs can be merged. Works for any binary label rule."""
+    n_exp, n_flip, n_saved = all_hiddens.shape[:3]
+    labels = np.asarray(labels)[:, :, save_indices[:n_saved]].reshape(n_exp * n_flip, n_saved)
+    records = []
+    for rl_idx, record_layer in enumerate(record_layers):
+        h = all_hiddens[:, :, :, rl_idx, :].reshape(n_exp * n_flip, n_saved, -1)
+        for pos_idx in trange(1, n_saved, desc=f"GLUE tl={target_layer} rl={record_layer}", leave=False):
+            mask = labels[:, pos_idx] == 0
+            if min(mask.sum(), (~mask).sum()) < 2:   # one class (nearly) empty at this position
+                row = {k: float("nan") for k in GLUE_KEYS}
+            else:
+                row = glue_analysis([h[mask, pos_idx], h[~mask, pos_idx]], seed=pos_idx, **glue_kw)
+            records.append({'target_layer': target_layer, 'record_layer': int(record_layer),
+                            'n_examples': int(save_indices[pos_idx]), **row})
+    return pd.DataFrame.from_records(records)
+
+
+def compute_icl_glue_csvs(save_dir: Path, axes_file: list[str], out_dir: Path | None = None,
+                          overwrite: bool = False, **glue_kw):
+    """Per-(axis x target_layer) GLUE CSVs. Reads experiment outputs from save_dir and writes to
+    out_dir/geometry/ (default save_dir), so another run's results can be analysed without writing into it."""
+    out_geom = (out_dir or save_dir) / "geometry"
+    os.makedirs(out_geom, exist_ok=True)
+    store = ExperimentStore(save_dir)
+    for axis_file in axes_file:
+        axis_display = axis_file_to_display(axis_file)
+        todo = [tl for tl in store.target_layers.tolist()
+                if overwrite or not (out_geom / glue_csv_name(axis_display, tl)).exists()]
+        if not todo:
+            print(f"Skipping GLUE for {axis_display} (all target CSVs exist)")
+            continue
+        hiddens_mm = store.hiddens(axis_file)
+        label_scores = store.scores(axis_file)['label_scores']   # (n_exp, 2, n_target, n_examples)
+        for tl in todo:
+            tl_idx = store.layer_to_idx[tl]
+            df = analyze_glue_per_icl_example(hiddens_mm[:, :, tl_idx].float().numpy(), label_scores[:, :, tl_idx],
+                                              tl, store.record_layers, store.save_indices, **glue_kw)
+            df.to_csv(out_geom / glue_csv_name(axis_display, tl), index=False)
         del hiddens_mm
 
 
@@ -683,8 +730,19 @@ if __name__ == "__main__":
     parser.add_argument("--axes", nargs="+", default=None,
                         help="Axis file names (e.g. xor_pc1_pc2). If given, run ICL-dynamics geometry for just these "
                              "axes (no static geometry / accuracy correlation); default runs the full LR+PC analysis.")
+    parser.add_argument("--glue", action="store_true",
+                        help="Only compute GLUE CSVs (glue_per_icl_example_*) for --axes (default: LR + PC axes)")
+    parser.add_argument("--exp_dir", type=Path, default=None, help="GLUE: experiment dir to read (default: this repo's)")
+    parser.add_argument("--out_dir", type=Path, default=None, help="GLUE: write CSVs to OUT_DIR/geometry (default: --exp_dir)")
+    parser.add_argument("--glue_n_t", type=int, default=200)
+    parser.add_argument("--glue_solver", choices=["nnls", "pgd"], default="nnls")
     args = parser.parse_args()
-    if args.axes:
+    if args.glue:
+        cfg = load_exp_cfg(args.model)
+        exp_dir = args.exp_dir or get_experiment_dir(cfg.model_name, cfg.model_name, args.dataset)
+        compute_icl_glue_csvs(exp_dir, args.axes or get_axis_file_names(cfg.all_pc_exp), out_dir=args.out_dir,
+                              overwrite=OVERWRITE, n_t=args.glue_n_t, solver=args.glue_solver)
+    elif args.axes:
         main_icl_only(args.model, args.dataset, args.axes)
     else:
         main(args.model, args.dataset)

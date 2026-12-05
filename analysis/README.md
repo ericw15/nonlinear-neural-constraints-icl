@@ -35,7 +35,7 @@ All downstream analysis evaluates against **shown labels**, not raw GT. This mea
 | `analyze_axis.py` | Compare LR vs PC axes; ideal observer performance. | `axis_property/*.svg`, `layers_acc_ideal_observer.pkl` |
 | `cog_icl.py` | Compare LLM ICL behavior to cognitive models (prototype, exemplar, 1-NN, OGD, Bayesian, Kalman). | `cog_models/cog_logits_*.arrow`, `cog_models/temperature_fits.csv` |
 | `diagram.py` | Generate neurofeedback classification diagrams (cluster + decision boundary plots). | `diagrams/nf_classification_diagram.svg` |
-| `geometry.py` | Manifold geometry analysis (capacity, radius, dimension, SNR). | `geometry/*.csv`, `geometry/*.pdf` |
+| `geometry.py` | Manifold geometry analysis (capacity, radius, dimension, SNR). `--glue` adds GLUE CSVs (see `docs/GLUE_PLAN.md`). | `geometry/*.csv`, `geometry/*.pdf`, `geometry/glue_per_icl_example_*.csv` |
 | `optimal_perf.py` | Compute optimal classifier accuracy and d' by layer. | `optimal_perf_hidden_*.csv`, `optimal_test_perf.pdf` |
 
 ### Library Modules
@@ -44,6 +44,7 @@ All downstream analysis evaluates against **shown labels**, not raw GT. This mea
 | --- | --- |
 | `classifiers.py` | Dual sklearn/torch classifiers (`LogisticRegression`/`TorchLogisticRegression`, `PCAScorer`/`TorchPCAScorer`), `make_classifier()` auto-selector, serialization helpers. |
 | `manifold_analysis.py` | Fast PyTorch manifold capacity solver (PGD-based, Chung et al.). |
+| `glue_metrics.py` | GLUE capacity and effective geometry (Chou et al.): capacity, effective dimension/radius, utility, anchor alignments. |
 | `manifold_snr.py` | Manifold SNR geometry (Sorscher et al.): participation ratio, signal-noise overlap. |
 | `online_models.py` | Cognitive models of ICL: `Prototype`, `Exemplar`, `ExemplarAdaptiveSigma`, `NearestNeighbor`, `OnlineGD`, `AdaGradDiag`, `OptimalBayesian`, `StudentTBayesian`, `OptimalLinear`, `DiagOptimalLinear`, `GeometryKalman`. |
 | `process_hidden.py` | Hidden-state extraction (`get_hiddens`), dtype-safe mean pooling (`_mean_pool_span`), and classifier training/eval. |

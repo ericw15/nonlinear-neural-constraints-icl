@@ -113,15 +113,20 @@ def normalize_labels(labels: np.ndarray) -> tuple[np.ndarray, int]:
 
 # Axis convention: pc == -1 is the LR axis; pc >= 1 is the corresponding PCA score.
 # LR comes first in every axis list so file and display orderings stay aligned.
+RULE_PREFIXES = ('xor', 'diag', 'band', 'radial')   # label rules built by xor_task.py / rule_tasks.py
+
+
 def _named_axis_display(axis_file: str) -> str:
     """Display name for a string axis (file) name: 'lr' -> 'LR', 'pcascore_pcN' -> 'PCN',
-    'xor_pc1_pc2' -> 'XOR_PC1_PC2' ('_med' suffix kept); any other name is shown as-is."""
+    rule axes upper-case the rule and PC tokens: 'xor_pc1_pc2' -> 'XOR_PC1_PC2', 'diag_pc1_pc2_a45' ->
+    'DIAG_PC1_PC2_a45', 'band_pc1' -> 'BAND_PC1' ('_med' etc. kept); any other name is shown as-is."""
     if axis_file == 'lr':
         return 'LR'
     if axis_file.startswith('pcascore_pc'):
         return 'PC' + axis_file.removeprefix('pcascore_pc')
-    if axis_file.startswith('xor_'):
-        return '_'.join(p.upper() if p == 'xor' or p.startswith('pc') else p for p in axis_file.split('_'))
+    rule = axis_file.split('_', 1)[0]
+    if rule in RULE_PREFIXES and '_' in axis_file:
+        return '_'.join(p.upper() if p == rule or p.startswith('pc') else p for p in axis_file.split('_'))
     return axis_file
 
 
@@ -159,3 +164,8 @@ def axis_file_to_display(axis_file: str) -> str:
 def geometry_csv_name(axis_display: str, target_layer: int) -> str:
     """Canonical per-(axis, target_layer) ICL geometry CSV filename."""
     return f"geometry_per_icl_example_{axis_display}_target{target_layer}.csv"
+
+
+def glue_csv_name(axis_display: str, target_layer: int) -> str:
+    """Per-(axis, target_layer) ICL GLUE CSV filename (same keys as the geometry CSV, glue_* columns)."""
+    return f"glue_per_icl_example_{axis_display}_target{target_layer}.csv"
