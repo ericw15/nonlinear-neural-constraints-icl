@@ -17,6 +17,9 @@ alignment (mean pairwise cosine over manifolds mu != nu).
 
 Choices (see docs/GLUE_PLAN.md):
   * Centre/axis parts are taken from the unsigned support points (signed=True gives the literal S1.4 reading).
+  * Axis alignment is a sign-free subspace overlap of the manifolds' anchor axis parts (our construction): the
+    paper's mean per-draw cosine cancels because the axis parts' relative sign flips between draws.
+    Centre-axis alignment is still the paper's per-draw cosine and is NOT validated.
   * Radius and utility use the M3.3/S1 forms; Algorithm 1 prints different ones (1 - E[c]/E[a], and E[a]-E[c] in R's
     denominator) that break the capacity identity. Alignments are cosines, as in Algorithm 1.
   * Points are centred on the global mean of all points first (repo-wide convention; GLUE is not translation-invariant).
@@ -101,12 +104,14 @@ def _polish(G, T, lam, rel=1e-8, tol=1e-9):
 
 def sample_anchors(Z, T, Y, solver="nnls", max_iter=3000):
     """Anchor points for draws (t_k, y_k). Z: list of P (M_mu, r); T: (n_t, r); Y: (n_t, P) in {+1,-1}.
-    Returns S (n_t, P, r) and the max relative primal violation max(G v)/||t|| (0 for an exact solve)."""
+    Returns S (n_t, P, r), the max relative primal violation max(G v)/||t|| (0 for an exact solve) and
+    active (n_t, P): whether manifold mu had support in draw k (its anchor is undefined, set to 0, otherwise)."""
     P, r = len(Z), Z[0].shape[1]
     sizes = [z.shape[0] for z in Z]
     owner = torch.repeat_interleave(torch.arange(P, device=T.device), torch.tensor(sizes, device=T.device))
     Zall = torch.cat(Z, dim=0)                                   # (M_tot, r)
     S = torch.zeros(T.shape[0], P, r, device=T.device, dtype=T.dtype)
+    active = torch.zeros(T.shape[0], P, device=T.device, dtype=torch.bool)
     worst = torch.zeros((), device=T.device, dtype=T.dtype)
     for y in torch.unique(Y, dim=0):                             # one batched solve per distinct dichotomy
         idx = torch.nonzero((Y == y).all(dim=1)).squeeze(1)
@@ -121,7 +126,8 @@ def sample_anchors(Z, T, Y, solver="nnls", max_iter=3000):
             tot = w.sum(dim=0)
             s = (G[sel].T @ w) / tot.clamp_min(1e-30)            # (r, k)
             S[idx, mu] = torch.where(tot > 1e-12, s, torch.zeros_like(s)).T
-    return S, worst
+            active[idx, mu] = tot > 1e-12
+    return S, worst, active
 
 
 def _quad(x, M, rtol=1e-8):
@@ -139,7 +145,16 @@ def _mean_offdiag_cos(A, B):
     return (C[ok].mean() if ok.any() else C.new_tensor(float("nan")))
 
 
-def glue_from_anchors(S, T, Y=None, signed=False):
+def _subspace_overlap(A, B):
+    """Sign-free alignment of the subspaces explored by two sets of vectors (rows of A, B):
+    sqrt(tr(CA CB) / sqrt(tr CA^2 tr CB^2)), C = second-moment matrix. Equals the RMS principal cosine for isotropic
+    spreads; invariant to flipping the sign of any row."""
+    num = (A @ B.T).pow(2).sum()
+    den = torch.sqrt((A @ A.T).pow(2).sum() * (B @ B.T).pow(2).sum())
+    return torch.sqrt(num / den) if den > 0 else A.new_tensor(float("nan"))
+
+
+def glue_from_anchors(S, T, Y=None, signed=False, active=None):
     """GLUE capacity and geometry from anchors S (n_t, P, r), draws T (n_t, r) and dichotomies Y (n_t, P).
 
     signed=False (default): split the unsigned support points x_mu = y_mu * s_mu (points on the manifold) into centre
@@ -168,9 +183,18 @@ def glue_from_anchors(S, T, Y=None, signed=False):
         "glue_center_norm": c0.mean(),
         "glue_anchor_radius": (S1.pow(2).sum(dim=2).mean(dim=0).sqrt() / c0.clamp_min(1e-30)).mean(),
         "glue_center_align": _mean_offdiag_cos(S0, S0),
-        "glue_axis_align": _mean_offdiag_cos(S1, S1),
+        "glue_axis_align": _axis_alignment(S1, active),
         "glue_center_axis_align": _mean_offdiag_cos(S0.expand_as(S1), S1),
     }
+
+
+def _axis_alignment(S1, active=None):
+    """Mean over manifold pairs of the subspace overlap of their axis parts (active draws only). Replaces Algorithm
+    1's mean per-draw cosine, whose sign flips from draw to draw and cancels (validated: tests/validate_glue.py)."""
+    P = S1.shape[1]
+    keep = (lambda m: active[:, m]) if active is not None else (lambda m: slice(None))
+    vals = [_subspace_overlap(S1[keep(m), m], S1[keep(n), n]) for m in range(P) for n in range(m + 1, P)]
+    return torch.stack(vals).nanmean()
 
 
 @torch.no_grad()
@@ -197,8 +221,8 @@ def glue_analysis(manifolds, n_t=200, dichotomies=None, center=True, solver="nnl
         D = torch.as_tensor(one_vs_rest(len(X)) if dichotomies is None else dichotomies)
         Y = D[torch.randint(len(D), (T.shape[0],), generator=gen)]
     Y = torch.as_tensor(Y, device=device)
-    S, worst = sample_anchors(Z, T.to(device, dtype), Y, solver, max_iter)
-    out = glue_from_anchors(S, T.to(device, dtype), Y, signed=signed)
+    S, worst, active = sample_anchors(Z, T.to(device, dtype), Y, solver, max_iter)
+    out = glue_from_anchors(S, T.to(device, dtype), Y, signed=signed, active=active)
     out["glue_max_violation"] = worst
     out["glue_jittered"] = float(jittered)
     out["glue_independent"] = float(_independent(X))   # 0: anchors (D, R, Psi, alignments) not unique

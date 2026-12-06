@@ -4,7 +4,8 @@
 import numpy as np
 import torch
 
-from analysis.glue_metrics import glue_analysis, glue_from_anchors, sample_anchors, _span_coordinates, GLUE_KEYS
+from analysis.glue_metrics import (glue_analysis, glue_from_anchors, sample_anchors, _span_coordinates, GLUE_KEYS,
+                                   _subspace_overlap)
 from configs.settings import axis_file_to_display
 
 DEV = "cpu"
@@ -83,6 +84,14 @@ def test_independence_flags():
     assert g["glue_jittered"] == 1 and g["glue_independent"] == 1, g
     g = glue_analysis(clouds(N=60), n_t=20, solver="nnls", device=DEV)             # 80 pts, N=60: impossible
     assert g["glue_jittered"] == 0 and g["glue_independent"] == 0, g
+
+
+def test_axis_alignment_sign_invariant():
+    g = torch.Generator().manual_seed(0)
+    A, B = torch.randn(50, 20, generator=g, dtype=torch.float64), torch.randn(50, 20, generator=g, dtype=torch.float64)
+    flip = torch.where(torch.rand(50, 1, generator=g) < 0.5, -1.0, 1.0).to(torch.float64)
+    assert abs(float(_subspace_overlap(A, B)) - float(_subspace_overlap(flip * A, B))) < 1e-12
+    assert abs(float(_subspace_overlap(A, A)) - 1) < 1e-12
 
 
 def test_display_names():
