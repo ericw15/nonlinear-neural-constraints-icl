@@ -258,7 +258,7 @@ def fig_correlations(glue, late, glue_corr, old_corr, out, record=RECORD, name_o
     ax.grid(axis="y", visible=False)
     h = [plt.Line2D([], [], color=c, marker="o", ls="", ms=9) for _, _, c in conds]
     ax.legend(h, [c for c, _, _ in conds], loc="lower center", bbox_to_anchor=(0.5, -0.42), ncol=2, frameon=False)
-    ax.set_title("Pearson r between geometry metrics and ICL accuracy (no p-values: units not independent)")
+    ax.set_title("Pearson r between geometry metrics and ICL accuracy")
     save(fig, out, "04b_correlation_summary")
 
 
