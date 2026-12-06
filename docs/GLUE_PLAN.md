@@ -8,6 +8,9 @@ existing metrics (Chung 2018 anchor capacity/radius/dimension, Sorscher SNR), fo
 - **Centering:** all points are centred on the global mean (pooled over classes) before geometry. The existing
   capacity solver already does this; SNR, participation ratio and the LR probe are translation-invariant.
   GLUE is not, so `analysis/glue_metrics.py` centres explicitly.
+- **Anchor signs:** centre/axis parts come from the unsigned support points (points on the manifold). The literal
+  S1.4 reading (centre = mean of signed anchors y*x) gives centres ~0 for 2 classes, because the two one-vs-rest
+  dichotomies are mirror images; it failed the paper's Fig. S6 check (below). Option `signed=True` keeps it.
 - **Paper inconsistencies:** radius and utility use the M3.3/S1 forms (Algorithm 1's versions break
   `capacity = Psi (1 + R^-2) / D`); alignments are cosines (Algorithm 1).
 - **Dichotomies:** one-vs-rest (paper default); for 2 classes this is the actual label split. With 2 classes,
@@ -27,6 +30,11 @@ existing metrics (Chung 2018 anchor capacity/radius/dimension, Sorscher SNR), fo
      (k=2..40: D 1.8 -> 3.6, raw PR 2 -> 22) and also rises with radius at fixed k (2.2 -> 8.4); R rises with radius
      but saturates (~16) and is noisy across k. Monotone but not a raw-geometry proxy; before relying on D/R,
      replicate the paper's exact Fig. S6 setup (Suppl. S2).
+   - Paper Fig. S6 setup (`--parts s6`: N=1000, P=2, M=200, points on a D-sphere of radius R, 5 reps): with
+     unsigned anchors D tracks raw D at large R (R=2: 2.2/4.9/9.4 for D=2/5/10) and undershoots at small R; R tracks
+     raw R with sd ~0.03 (R=0.3..2 -> 0.6..1.7), smaller than R at large D. Both match the paper's text; its figure
+     values are not in the extracted text, so this is a qualitative match. Signed anchors: R 2..15, noisy (fails).
+     Global centring changes R by <~20%. GLUE numbers computed before commit 'unsigned anchors' are superseded.
    - Label shuffles: shuffled capacity = 0.020 = Cover limit (2 / (200/2)) for any 200 points, so it is not a
      geometry null. Real labels sit below it (XOR 0.0151, LR 0.0186): pooling flips may put near-duplicate states
      in opposite classes. Check per-flip GLUE before trusting pooled geometry.

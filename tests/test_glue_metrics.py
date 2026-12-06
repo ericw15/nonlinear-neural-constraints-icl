@@ -49,12 +49,12 @@ def test_span_reduction_exact():
     V = Vt[keep].T                                            # (N, r) basis of the span
     T = torch.randn(50, 30, dtype=torch.float64, generator=torch.Generator().manual_seed(1))
     Y = torch.tensor([[1, -1], [-1, 1]])[torch.randint(2, (50,), generator=torch.Generator().manual_seed(2))]
-    full = glue_from_anchors(sample_anchors(X, T, Y, solver="nnls")[0], T)
+    full = glue_from_anchors(sample_anchors(X, T, Y, solver="nnls")[0], T, Y)
     Z = _span_coordinates(X)
     # same draws in span coordinates: Z = X V Q with Q a sign matrix, so t_r = Q V' t
     Q = torch.linalg.lstsq(torch.cat(Z), torch.cat(X) @ V).solution
     Tr = T @ V @ Q
-    red = glue_from_anchors(sample_anchors(Z, Tr, Y, solver="nnls")[0], Tr)
+    red = glue_from_anchors(sample_anchors(Z, Tr, Y, solver="nnls")[0], Tr, Y)
     for k in MAIN:
         assert abs(float(full[k]) - float(red[k])) <= 1e-8 * abs(float(full[k])), (k, full[k], red[k])
 

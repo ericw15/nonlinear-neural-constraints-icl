@@ -64,6 +64,19 @@ def fullrank_clouds(rng, N=600, M=50, k=10, radius=0.5, sep=1.0, n_weak=60, weak
     return out
 
 
+def paper_s6_clouds(rng, R, D, N=1000, P=2, M=200):
+    """Paper Suppl. S2.2, uncorrelated case: independent random centres and D axes (iid N(0, 1/N) coordinates, so
+    norms ~1), points = u0 + R * sum_i u_i b_i with b uniform on the unit sphere in R^D. The pseudocode does not say
+    where R enters; scaling the axes by R makes the raw radius / centre norm equal R."""
+    out = []
+    for _ in range(P):
+        u0, U = rng.standard_normal(N) / np.sqrt(N), rng.standard_normal((D, N)) / np.sqrt(N)
+        b = rng.standard_normal((M, D))
+        b /= np.linalg.norm(b, axis=1, keepdims=True)
+        out.append(u0 + R * b @ U)
+    return out
+
+
 def raw_geometry(X):
     """Participation ratio and PCA radius / centre norm (after global centring), averaged over classes."""
     mu = np.concatenate(X).mean(0)
@@ -88,7 +101,7 @@ def real_condition(exp_dir, axis, target=33, record=33, pos=228):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--real", nargs="*", default=[], help="EXP_DIR:AXIS pairs")
-    ap.add_argument("--parts", nargs="+", choices=["capacity", "clouds", "real"], default=["capacity", "clouds", "real"])
+    ap.add_argument("--parts", nargs="+", choices=["capacity", "clouds", "s6", "real"], default=["capacity", "clouds", "s6", "real"])
     args = ap.parse_args()
     rng = np.random.default_rng(0)
     g = lambda X, **kw: glue_analysis(X, device="cpu", **kw)
@@ -128,6 +141,19 @@ def clouds_and_rest(args, rng, g, cases):
             r, raw = g(X), raw_geometry(X)
             print(f"   k={k:3d} radius={rad:4.2f}  D_glue={r['glue_dimension']:6.2f} raw_D={raw[0]:6.2f}   "
                   f"R_glue={r['glue_radius']:6.3f} raw_R={raw[1]:6.3f}  jittered={r['glue_jittered']:.0f}")
+    if "s6" in args.parts:
+        print("2b. paper Fig. S6 setup (N=1000, P=2, M=200, points on a D-sphere of radius R), 5 reps, mean (sd)")
+        print("    c=centring on global mean (paper: none), s=signed anchors for the centre/axis split (literal S1.4)")
+        for R in (0.3, 0.6, 1.0, 2.0):
+            for D in (2, 5, 10):
+                row = f"    R={R:3.1f} D={D:2d}"
+                for center, signed in ((False, True), (False, False), (True, False)):
+                    v = np.array([[q["glue_radius"], q["glue_dimension"], q["glue_jittered"]]
+                                  for q in (g(paper_s6_clouds(np.random.default_rng(100 * k), R, D), center=center,
+                                              signed=signed, seed=k) for k in range(5))])
+                    row += (f" | c={str(center)[0]} s={str(signed)[0]}: R={v[:, 0].mean():5.2f} ({v[:, 0].std():.2f})"
+                            f" D={v[:, 1].mean():5.2f}")
+                print(row + f" | jittered={v[:, 2].mean():.0f}")
     if "real" not in args.parts:
         return
     print("3. real conditions: GLUE capacity vs 5 label shuffles")

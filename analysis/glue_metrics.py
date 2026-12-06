@@ -16,6 +16,7 @@ plus summary statistics: anchor center norm, anchor radius ||s1||_rms / ||s0||, 
 alignment (mean pairwise cosine over manifolds mu != nu).
 
 Choices (see docs/GLUE_PLAN.md):
+  * Centre/axis parts are taken from the unsigned support points (signed=True gives the literal S1.4 reading).
   * Radius and utility use the M3.3/S1 forms; Algorithm 1 prints different ones (1 - E[c]/E[a], and E[a]-E[c] in R's
     denominator) that break the capacity identity. Alignments are cosines, as in Algorithm 1.
   * Points are centred on the global mean of all points first (repo-wide convention; GLUE is not translation-invariant).
@@ -138,9 +139,17 @@ def _mean_offdiag_cos(A, B):
     return (C[ok].mean() if ok.any() else C.new_tensor(float("nan")))
 
 
-def glue_from_anchors(S, T):
-    """GLUE capacity and geometry from anchors S (n_t, P, r) and draws T (n_t, r). Returns a dict of tensors."""
+def glue_from_anchors(S, T, Y=None, signed=False):
+    """GLUE capacity and geometry from anchors S (n_t, P, r), draws T (n_t, r) and dichotomies Y (n_t, P).
+
+    signed=False (default): split the unsigned support points x_mu = y_mu * s_mu (points on the manifold) into centre
+    and axis parts. Only capacity is independent of this choice (dimension uses S1 = S - S0).
+    signed=True: literal S1.4 (centre = mean of the signed anchors). With 2 manifolds and one-vs-rest, the two
+    dichotomies are mirror images, so signed centres average to ~0 and the radius blows up (it did not reproduce the
+    paper's Fig. S6; see docs/GLUE_PLAN.md)."""
     n_t, P, _ = S.shape
+    if not signed and Y is not None:
+        S = Y.to(S.dtype).unsqueeze(-1) * S                      # unsigned support points; row signs leave a unchanged
     S0 = S.mean(dim=0)                                           # (P, r) anchor centers
     S1 = S - S0                                                  # (n_t, P, r) axis parts
     St, S1t = torch.einsum("kpr,kr->kp", S, T), torch.einsum("kpr,kr->kp", S1, T)
@@ -166,9 +175,10 @@ def glue_from_anchors(S, T):
 
 @torch.no_grad()
 def glue_analysis(manifolds, n_t=200, dichotomies=None, center=True, solver="nnls", max_iter=3000, seed=0,
-                  device=None, dtype=torch.float64, T=None, Y=None, jitter=True):
+                  device=None, dtype=torch.float64, T=None, Y=None, jitter=True, signed=False):
     """GLUE metrics for a list of P manifolds, each (n_points, n_features). Returns a dict of floats (GLUE_KEYS).
     jitter: add tiny noise when a manifold's points are linearly dependent (see _make_independent).
+    signed: centre/axis split on signed anchors (literal S1.4) instead of unsigned support points (see glue_from_anchors).
 
     dichotomies: (n_y, P) array in {+1,-1}; default one-vs-rest. T (n_t, r) and Y (n_t, P) may be passed to reuse
     the same draws across solvers (r = rank of the centred points; see _span_coordinates)."""
@@ -186,8 +196,9 @@ def glue_analysis(manifolds, n_t=200, dichotomies=None, center=True, solver="nnl
     if Y is None:
         D = torch.as_tensor(one_vs_rest(len(X)) if dichotomies is None else dichotomies)
         Y = D[torch.randint(len(D), (T.shape[0],), generator=gen)]
-    S, worst = sample_anchors(Z, T.to(device, dtype), torch.as_tensor(Y, device=device), solver, max_iter)
-    out = glue_from_anchors(S, T.to(device, dtype))
+    Y = torch.as_tensor(Y, device=device)
+    S, worst = sample_anchors(Z, T.to(device, dtype), Y, solver, max_iter)
+    out = glue_from_anchors(S, T.to(device, dtype), Y, signed=signed)
     out["glue_max_violation"] = worst
     out["glue_jittered"] = float(jittered)
     out["glue_independent"] = float(_independent(X))   # 0: anchors (D, R, Psi, alignments) not unique
