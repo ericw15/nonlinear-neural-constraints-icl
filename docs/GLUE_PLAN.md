@@ -20,8 +20,14 @@ existing metrics (Chung 2018 anchor capacity/radius/dimension, Sorscher SNR), fo
 1. **Implement GLUE** (done): `analysis/glue_metrics.py`; per-position CSVs `geometry/glue_per_icl_example_*` via
    `python -m analysis.geometry --glue --axes ... [--exp_dir ... --out_dir ...]`; checks in
    `tests/test_glue_metrics.py` and `tests/check_glue_real_data.py`.
-2. **Validate:** capacity identity (in tests); GLUE vs simulated capacity (random projection + SVM, paper Def. 1);
-   Gaussian-cloud sanity (paper Fig. S6); label-shuffled nulls (also the context-length control).
+2. **Validate** (minimal pass done, `tests/validate_glue.py`, 2026-12-06):
+   - GLUE vs simulated capacity: real XOR 0.0151 vs 0.0150, real LR 0.0186 vs 0.0180; synthetic within the coarse
+     integer resolution of N*. Old Chung-2018 capacity is off (real LR 0.070 vs 0.018).
+   - Gaussian clouds: R rises with raw radius; D rises with raw dimension up to d=20, not at d=40. Inconclusive:
+     these clouds had fewer dimensions than points (jittered); redo with full-rank clouds.
+   - Label shuffles: shuffled capacity = 0.020 = Cover limit (2 / (200/2)) for any 200 points, so it is not a
+     geometry null. Real labels sit below it (XOR 0.0151, LR 0.0186): pooling flips may put near-duplicate states
+     in opposite classes. Check per-flip GLUE before trusting pooled geometry.
 3. **XOR:** two-class GLUE (linear; expected low) and per-context GLUE within each sign of PC1 (our construction,
    label it); Mignacco contextual capacity later.
 4. **Run** on our XOR/rule axes and the partner's baseline (read their dir, write ours); bootstrap over experiments
