@@ -24,8 +24,8 @@ from scipy.stats import pearsonr
 from configs.settings import axis_file_to_display
 
 INK, INK2, GRID = "#191919", "#666666", "#e6e6e6"
-FAM = {"lin": ("Linear, learnable", "#257de0"), "trail": ("Linear, trailing PCs", "#00b894"),
-       "nonlin": ("Nonlinear rules", "#f47230")}
+FAM = {"lin": ("Linear: LR, PC1-8, diag", "#257de0"), "trail": ("Linear: PC32-512", "#00b894"),
+       "nonlin": ("Nonlinear: band, radial, XOR", "#f47230")}
 TASKS = [("lr", "LR", "lin"), ("pcascore_pc1", "PC1", "lin"), ("pcascore_pc2", "PC2", "lin"),
          ("pcascore_pc4", "PC4", "lin"), ("pcascore_pc8", "PC8", "lin"), ("diag_pc1_pc2_a45", "diag 45°", "lin"),
          ("diag_pc1_pc2_a135", "diag 135°", "lin"), ("pcascore_pc32", "PC32", "trail"),
@@ -156,7 +156,7 @@ def fig_accuracy(acc, out):
     ax.grid(axis="y", visible=False)
     handles = [plt.Line2D([], [], color=c, marker="o", ls="", ms=8) for _, c in FAM.values()]
     ax.legend(handles, [n for n, _ in FAM.values()], loc="lower right", frameon=False)
-    ax.set_title("Nonlinear rules are learned no better than trailing PCs")
+    ax.set_title("Accuracy per task, last 100 examples")
     save(fig, out, "02b_accuracy_summary")
     return late.set_index("task")
 
@@ -177,7 +177,7 @@ def fig_geometry(glue, out):
         ax.set_xlabel("Number of in-context examples")
     fig.legend(*axs[0].get_legend_handles_labels(), loc="lower center", ncol=3, frameon=False,
                bbox_to_anchor=(0.5, -0.08))
-    fig.suptitle("GLUE geometry of the final layer during ICL (thin = individual task, thick = family mean)",
+    fig.suptitle("GLUE metrics vs. number of examples, record layer 33 (thin = individual task, thick = group mean)",
                  fontsize=13)
     fig.tight_layout()
     save(fig, out, "03_geometry_overview")
@@ -186,7 +186,7 @@ def fig_geometry(glue, out):
 def fig_correlations(glue, late, glue_corr, old_corr, out, record=RECORD, name_out="04a_geometry_vs_accuracy",
                      summary=True):
     """Per-task late geometry vs late accuracy at one record layer; r across the 14 tasks and pooled within the two
-    clusters (learnable vs not), so a cluster-driven r is visible."""
+    groups (LR/PC1-8/diag vs. the rest), so a group-driven r is visible."""
     meta = {lab: (f, fam) for f, lab, fam in TASKS}
     fig, axs = plt.subplots(1, 4, figsize=(13.33, 3.9))
     for ax, (m, name) in zip(axs, METRICS):
@@ -213,15 +213,15 @@ def fig_correlations(glue, late, glue_corr, old_corr, out, record=RECORD, name_o
             xw[grp == gv] -= xw[grp == gv].mean()
             yw[grp == gv] -= yw[grp == gv].mean()
         rw = pearsonr(xw, yw)[0]
-        ax.set_title(f"{name}\nr = {rr:+.2f} (within clusters {rw:+.2f})", fontsize=12)
+        ax.set_title(f"{name}\nr = {rr:+.2f} (within groups {rw:+.2f})", fontsize=12)
         ax.set_xlabel("Accuracy, last 100 examples")
     axs[0].set_ylabel("GLUE value, ≥400 examples")
     handles = [plt.Line2D([], [], color=c, marker="o", ls="", ms=8) for _, c in FAM.values()]
     fig.legend(handles, [n for n, _ in FAM.values()], loc="lower center", ncol=3, frameon=False,
                bbox_to_anchor=(0.5, -0.1))
     where = "the final layer, read out by lm_head" if record == 33 else "a middle layer, not read out"
-    fig.suptitle(f"Geometry at record layer {record} ({where}) vs. accuracy (14 tasks; within clusters = "
-                 "learnable vs not, each centred)", fontsize=13)
+    fig.suptitle(f"Geometry at record layer {record} ({where}) vs. accuracy, 14 tasks; within groups = "
+                 "r after centring each group (LR/PC1-8/diag vs. the rest)", fontsize=13)
     fig.tight_layout()
     save(fig, out, name_out)
     if not summary:
@@ -258,7 +258,7 @@ def fig_correlations(glue, late, glue_corr, old_corr, out, record=RECORD, name_o
     ax.grid(axis="y", visible=False)
     h = [plt.Line2D([], [], color=c, marker="o", ls="", ms=9) for _, _, c in conds]
     ax.legend(h, [c for c, _, _ in conds], loc="lower center", bbox_to_anchor=(0.5, -0.42), ncol=2, frameon=False)
-    ax.set_title("Geometry predicts accuracy (units not independent: no p-values)")
+    ax.set_title("Pearson r between geometry metrics and ICL accuracy (no p-values: units not independent)")
     save(fig, out, "04b_correlation_summary")
 
 
@@ -278,13 +278,13 @@ def fig_trajectories(glue, out):
                     arrowprops=dict(arrowstyle="-|>", color=col, lw=1.8))
         if fam == "lin":
             ax.annotate(lab, (x[-1], y[-1]), xytext=(-10, -14), textcoords="offset points", fontsize=10)
-    ax.annotate("trailing PCs (PC32, PC512) and\nnonlinear rules (band, radial, XOR)", (75.4, 2.17),
+    ax.annotate("PC32, PC512, band PC2,\nradial, XOR", (75.4, 2.17),
                 xytext=(67.5, 2.20), fontsize=10, arrowprops=dict(arrowstyle="-", color=INK2, lw=0.8))
     ax.set_xlabel("Effective dimension")
     ax.set_ylabel("Effective radius")
     handles = [plt.Line2D([], [], color=c, lw=3) for _, c in FAM.values()]
     ax.legend(handles, [n for n, _ in FAM.values()], loc="upper left", frameon=False)
-    ax.set_title("Geometry trajectories during ICL (dot = first examples, arrow = 490; 31-pt smooth)")
+    ax.set_title("Effective dimension vs. effective radius over examples (dot = start, arrow = 490; 31-pt smooth)")
     save(fig, out, "05_geometry_trajectories")
 
 
