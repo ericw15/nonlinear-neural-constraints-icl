@@ -19,7 +19,8 @@ Choices (see docs/GLUE_PLAN.md):
   * Centre/axis parts are taken from the unsigned support points (signed=True gives the literal S1.4 reading).
   * Axis alignment is a sign-free subspace overlap of the manifolds' anchor axis parts (our construction): the
     paper's mean per-draw cosine cancels because the axis parts' relative sign flips between draws.
-    Centre-axis alignment is still the paper's per-draw cosine and is NOT validated.
+    Centre-axis alignment is disabled (always NaN, column kept): the paper's per-draw cosine has the same sign
+    problem, was never tested with nonzero centre-axis correlation, and is not used in the paper's results.
   * Radius and utility use the M3.3/S1 forms; Algorithm 1 prints different ones (1 - E[c]/E[a], and E[a]-E[c] in R's
     denominator) that break the capacity identity. Alignments are cosines, as in Algorithm 1.
   * Points are centred on the global mean of all points first (repo-wide convention; GLUE is not translation-invariant).
@@ -184,7 +185,7 @@ def glue_from_anchors(S, T, Y=None, signed=False, active=None):
         "glue_anchor_radius": (S1.pow(2).sum(dim=2).mean(dim=0).sqrt() / c0.clamp_min(1e-30)).mean(),
         "glue_center_align": _mean_offdiag_cos(S0, S0),
         "glue_axis_align": _axis_alignment(S1, active),
-        "glue_center_axis_align": _mean_offdiag_cos(S0.expand_as(S1), S1),
+        "glue_center_axis_align": nan,   # disabled: unvalidated, see module docstring
     }
 
 

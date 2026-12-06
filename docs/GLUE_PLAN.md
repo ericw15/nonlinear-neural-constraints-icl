@@ -42,7 +42,8 @@ existing metrics (Chung 2018 anchor capacity/radius/dimension, Sorscher SNR), fo
      relative sign of the two axis parts flips, so signed cosines cancel (|cos| 0.29 vs 0.03). Fix (our construction):
      sign-free subspace overlap of the axis parts, active draws only; tracks raw axis cosine (0.01/0.17/0.65 ->
      0.07/0.18/0.64; 0.07 is a finite-size floor), unaffected by centre correlation or centring.
-     glue_center_axis_align is still the paper's per-draw cosine and is not validated.
+     glue_center_axis_align is disabled (NaN): same per-draw sign problem, never tested with nonzero centre-axis
+     correlation, not used in the paper's results.
      With our centring, 2-class centre alignment is ~-0.95 by construction.
    - Label shuffles: shuffled capacity = 0.020 = Cover limit (2 / (200/2)) for any 200 points, so it is not a
      geometry null. Real labels sit below it (XOR 0.0151, LR 0.0186): pooling flips may put near-duplicate states

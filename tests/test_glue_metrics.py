@@ -65,6 +65,8 @@ def test_translation_invariance():
     a = glue_analysis(X, n_t=60, solver="nnls", device=DEV)
     b = glue_analysis([x + 5.0 for x in X], n_t=60, solver="nnls", device=DEV)
     for k in GLUE_KEYS[:-3]:                                   # skip diagnostics
+        if np.isnan(a[k]) and np.isnan(b[k]):                  # disabled metrics
+            continue
         assert abs(a[k] - b[k]) <= 1e-6 * max(1, abs(a[k])), (k, a[k], b[k])
 
 
