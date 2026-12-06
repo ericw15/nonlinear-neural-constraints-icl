@@ -50,7 +50,9 @@ existing metrics (Chung 2018 anchor capacity/radius/dimension, Sorscher SNR), fo
      in opposite classes. Check per-flip GLUE before trusting pooled geometry.
 3. **XOR:** two-class GLUE (linear; expected low) and per-context GLUE within each sign of PC1 (our construction,
    label it); Mignacco contextual capacity later.
-4. **Run** on our XOR/rule axes and the partner's baseline (read their dir, write ours); bootstrap over experiments
+4. **Run** (started 2026-12-06): partner's rule axes (diag 45/135, band pc1/pc2, radial, xor) read from
+   their dir, written to `results/<exp>/commonsense_gel427/geometry/` via `slurm/glue_worker.sh` (array of
+   axis x labeling layer, `--targets`). Then: on our XOR/rule axes and the partner's baseline (read their dir, write ours); bootstrap over experiments
    for error bars; compare with the old metrics and the paper's Table 1.
 
 Open: GLUE code access (paper: "available in the final version"; request to the first author).

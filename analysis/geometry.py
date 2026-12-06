@@ -328,7 +328,7 @@ def analyze_glue_per_icl_example(all_hiddens, labels, target_layer, record_layer
 
 
 def compute_icl_glue_csvs(save_dir: Path, axes_file: list[str], out_dir: Path | None = None,
-                          overwrite: bool = False, **glue_kw):
+                          overwrite: bool = False, target_layers: list[int] | None = None, **glue_kw):
     """Per-(axis x target_layer) GLUE CSVs. Reads experiment outputs from save_dir and writes to
     out_dir/geometry/ (default save_dir), so another run's results can be analysed without writing into it."""
     out_geom = (out_dir or save_dir) / "geometry"
@@ -336,7 +336,7 @@ def compute_icl_glue_csvs(save_dir: Path, axes_file: list[str], out_dir: Path | 
     store = ExperimentStore(save_dir)
     for axis_file in axes_file:
         axis_display = axis_file_to_display(axis_file)
-        todo = [tl for tl in store.target_layers.tolist()
+        todo = [tl for tl in (target_layers or store.target_layers.tolist())
                 if overwrite or not (out_geom / glue_csv_name(axis_display, tl)).exists()]
         if not todo:
             print(f"Skipping GLUE for {axis_display} (all target CSVs exist)")
@@ -735,13 +735,15 @@ if __name__ == "__main__":
     parser.add_argument("--exp_dir", type=Path, default=None, help="GLUE: experiment dir to read (default: this repo's)")
     parser.add_argument("--out_dir", type=Path, default=None, help="GLUE: write CSVs to OUT_DIR/geometry (default: --exp_dir)")
     parser.add_argument("--glue_n_t", type=int, default=200)
+    parser.add_argument("--targets", type=int, nargs="+", default=None, help="GLUE: only these labeling layers")
     parser.add_argument("--glue_solver", choices=["nnls", "pgd"], default="nnls")
     args = parser.parse_args()
     if args.glue:
         cfg = load_exp_cfg(args.model)
         exp_dir = args.exp_dir or get_experiment_dir(cfg.model_name, cfg.model_name, args.dataset)
         compute_icl_glue_csvs(exp_dir, args.axes or get_axis_file_names(cfg.all_pc_exp), out_dir=args.out_dir,
-                              overwrite=OVERWRITE, n_t=args.glue_n_t, solver=args.glue_solver)
+                              overwrite=OVERWRITE, target_layers=args.targets, n_t=args.glue_n_t,
+                              solver=args.glue_solver)
     elif args.axes:
         main_icl_only(args.model, args.dataset, args.axes)
     else:
