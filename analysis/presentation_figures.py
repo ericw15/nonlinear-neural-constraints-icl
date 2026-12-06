@@ -76,12 +76,12 @@ def load_accuracy(exp_dir):
     return acc, by_layer
 
 
-def load_glue(glue_dir):
+def load_glue(glue_dir, record=RECORD):
     out = {}
     for f, _, _ in TASKS:
         d = pd.concat([pd.read_csv(glue_dir / f"glue_per_icl_example_{axis_file_to_display(f)}_target{tl}.csv")
                        for tl in LAYERS])
-        out[f] = d[d.record_layer == RECORD].groupby("n_examples")[[m for m, _ in METRICS]].mean().reset_index()
+        out[f] = d[d.record_layer == record].groupby("n_examples")[[m for m, _ in METRICS]].mean().reset_index()
     return out
 
 
@@ -183,10 +183,21 @@ def fig_geometry(glue, out):
     save(fig, out, "03_geometry_overview")
 
 
-def fig_correlations(glue, late, glue_corr, old_corr, out):
+def fig_correlations(glue, late, glue_corr, old_corr, out, record=RECORD, name_out="04a_geometry_vs_accuracy",
+                     summary=True):
+    """Per-task late geometry vs late accuracy at one record layer; r across the 14 tasks and pooled within the two
+    clusters (learnable vs not), so a cluster-driven r is visible."""
     meta = {lab: (f, fam) for f, lab, fam in TASKS}
     fig, axs = plt.subplots(1, 4, figsize=(13.33, 3.9))
     for ax, (m, name) in zip(axs, METRICS):
+        vals = [glue[meta[lab][0]].loc[lambda d: d.n_examples >= 400, m].mean() for lab in late.index]
+        if np.ptp(vals) < 1e-4 * abs(np.mean(vals)):          # saturated: differences at numerical-noise scale
+            ax.text(0.5, 0.5, f"Saturated at {np.mean(vals):.6f}\n(range {np.ptp(vals):.0e}):\nnot interpretable",
+                    ha="center", va="center", transform=ax.transAxes, fontsize=11, color=INK2)
+            ax.set_title(name, fontsize=12)
+            ax.set_xticks([]), ax.set_yticks([])
+            ax.grid(False)
+            continue
         xs, ys = [], []
         for lab, r in late.iterrows():
             d = glue[meta[lab][0]]
@@ -196,16 +207,25 @@ def fig_correlations(glue, late, glue_corr, old_corr, out):
                 ax.annotate(lab, (r.acc, y), xytext=(6, 4), textcoords="offset points", fontsize=9, color=INK)
             xs.append(r.acc), ys.append(y)
         rr = pearsonr(xs, ys)[0]
-        ax.set_title(f"{name}\nr = {rr:+.2f} across 14 tasks", fontsize=12)
+        grp = np.array([late.loc[l, "fam"] == "lin" for l in late.index])
+        xw, yw = np.array(xs, float), np.array(ys, float)
+        for gv in (True, False):
+            xw[grp == gv] -= xw[grp == gv].mean()
+            yw[grp == gv] -= yw[grp == gv].mean()
+        rw = pearsonr(xw, yw)[0]
+        ax.set_title(f"{name}\nr = {rr:+.2f} (within clusters {rw:+.2f})", fontsize=12)
         ax.set_xlabel("Accuracy, last 100 examples")
     axs[0].set_ylabel("GLUE value, ≥400 examples")
     handles = [plt.Line2D([], [], color=c, marker="o", ls="", ms=8) for _, c in FAM.values()]
     fig.legend(handles, [n for n, _ in FAM.values()], loc="lower center", ncol=3, frameon=False,
                bbox_to_anchor=(0.5, -0.1))
-    fig.suptitle("Final-layer geometry vs. accuracy: nonlinear rules sit with the trailing PCs on one trend "
-                 "(r is driven largely by the two clusters)", fontsize=13)
+    where = "the final layer, read out by lm_head" if record == 33 else "a middle layer, not read out"
+    fig.suptitle(f"Geometry at record layer {record} ({where}) vs. accuracy (14 tasks; within clusters = "
+                 "learnable vs not, each centred)", fontsize=13)
     fig.tight_layout()
-    save(fig, out, "04a_geometry_vs_accuracy")
+    save(fig, out, name_out)
+    if not summary:
+        return
 
     # correlation summary: GLUE (ours) vs the paper's metrics (partner run), unit = axis x layer x position
     g = pd.read_csv(glue_corr)
@@ -305,6 +325,8 @@ def main():
     fig_geometry(glue, args.out)
     fig_correlations(glue, late, args.glue_corr, args.exp_dir / "geometry" / "geometry_accuracy_correlations.csv",
                      args.out)
+    fig_correlations(load_glue(args.glue_dir, 16), late, args.glue_corr, None, args.out, record=16,
+                     name_out="04c_geometry_vs_accuracy_layer16", summary=False)
     fig_trajectories(glue, args.out)
     fig_layers(by_layer, args.out)
 
