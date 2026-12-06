@@ -56,3 +56,13 @@ existing metrics (Chung 2018 anchor capacity/radius/dimension, Sorscher SNR), fo
    for error bars; compare with the old metrics and the paper's Table 1.
 
 Open: GLUE code access (paper: "available in the final version"; request to the first author).
+
+## Results so far (partner data, gemma3_4b x commonsense; `analysis/glue_compare.py`)
+Record layer 33, labeling layers 8-33. Outputs in `results/<exp>/commonsense_gel427/`.
+- Linear axes that are learned (LR, PC2, PC4, diag 45/135) lower effective dimension and raise capacity with
+  examples; trailing PCs and the nonlinear rules (band, radial, xor) raise dimension and radius instead. The rule
+  axes sit on the same geometric trajectory as trailing PCs of matched accuracy (e.g. band_pc2 0.557 vs PC32 0.553:
+  D 75.5 vs 75.7, R 2.26 vs 2.26).
+- GLUE vs accuracy (Pearson r over axis x layer x position, LR+PC): capacity 0.79, dimension -0.82, radius -0.55,
+  axis alignment -0.59 (paper Table 1, old metrics: 0.83 / -0.87 / -0.78). Units are not independent; no p-values.
+- Not yet checked: pooled-flip concern (per-flip GLUE).
