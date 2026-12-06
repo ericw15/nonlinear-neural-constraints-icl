@@ -52,6 +52,30 @@ def clouds(rng, N=200, M=50, d=10, sep=1.0, radius=0.5):
             for s in (1, -1)]
 
 
+def fullrank_clouds(rng, N=600, M=50, k=10, radius=0.5, sep=1.0, n_weak=60, weak=0.1):
+    """Two clouds: variance mostly in k dims (std radius/sqrt(k)) plus weak isotropic noise in n_weak dims, so each
+    class's points are linearly independent (k + n_weak >= M) without jitter."""
+    out = []
+    for s in (1, -1):
+        B = np.linalg.qr(rng.standard_normal((N, 1 + k + n_weak)))[0]
+        strong = radius / np.sqrt(k) * rng.standard_normal((M, k)) @ B[:, 1:1 + k].T
+        noise = weak * radius / np.sqrt(n_weak) * rng.standard_normal((M, n_weak)) @ B[:, 1 + k:].T
+        out.append(s * sep / 2 * B[:, 0] + strong + noise)
+    return out
+
+
+def raw_geometry(X):
+    """Participation ratio and PCA radius / centre norm (after global centring), averaged over classes."""
+    mu = np.concatenate(X).mean(0)
+    D, R = [], []
+    for m in X:
+        m = m - mu
+        lam = np.linalg.svd(m - m.mean(0), compute_uv=False) ** 2 / len(m)
+        D.append(lam.sum() ** 2 / (lam ** 2).sum())
+        R.append(np.sqrt(lam.sum()) / np.linalg.norm(m.mean(0)))
+    return np.mean(D), np.mean(R)
+
+
 def real_condition(exp_dir, axis, target=33, record=33, pos=228):
     from utils import ExperimentStore
     st = ExperimentStore(exp_dir)
@@ -64,30 +88,48 @@ def real_condition(exp_dir, axis, target=33, record=33, pos=228):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--real", nargs="*", default=[], help="EXP_DIR:AXIS pairs")
+    ap.add_argument("--parts", nargs="+", choices=["capacity", "clouds", "real"], default=["capacity", "clouds", "real"])
     args = ap.parse_args()
     rng = np.random.default_rng(0)
     g = lambda X, **kw: glue_analysis(X, device="cpu", **kw)
 
-    print("1. capacity: GLUE vs simulated (and old Chung-2018)")
-    print(f"   {'case':28s} {'glue':>8s} {'sim':>8s} {'old':>8s}  glue/sim")
-    cases = {f"synthetic sep={s} d={d}": clouds(rng, sep=s, d=d) for s, d in [(0.5, 10), (1.0, 10), (2.0, 10), (1.0, 40)]}
+    if "capacity" in args.parts:
+        capacity_check(args, rng, g)
+    cases = real_cases(args)
+    clouds_and_rest(args, rng, g, cases)
+
+
+def real_cases(args):
+    cases = {}
     for spec in args.real:
         d, ax = spec.rsplit(":", 1)
         X, n = real_condition(Path(d), ax)
         cases[f"real {ax} n={n} ({Path(d).parts[3]})"] = X
+    return cases
+
+
+def capacity_check(args, rng, g):
+    print("1. capacity: GLUE vs simulated (and old Chung-2018)")
+    print(f"   {'case':28s} {'glue':>8s} {'sim':>8s} {'old':>8s}  glue/sim")
+    cases = {f"synthetic sep={s} d={d}": clouds(rng, sep=s, d=d) for s, d in [(0.5, 10), (1.0, 10), (2.0, 10), (1.0, 40)]}
+    cases.update(real_cases(args))
     for name, X in cases.items():
         a, s, o = g(X)["glue_capacity"], simulated_capacity(X), old_capacity(X)
         print(f"   {name:28s} {a:8.4f} {s:8.4f} {o:8.4f}  {a / s:.2f}")
 
-    print("2. Gaussian clouds (radius 0.5): effective dimension vs raw dimension d")
-    for d in (2, 5, 10, 20, 40):
-        r = g(clouds(rng, d=d))
-        print(f"   d={d:3d}  D_glue={r['glue_dimension']:7.2f}  jittered={r['glue_jittered']:.0f}")
-    print("   (d=10): effective radius vs raw radius")
-    for rad in (0.25, 0.5, 1.0, 2.0):
-        r = g(clouds(rng, radius=rad))
-        print(f"   radius={rad:4.2f}  R_glue={r['glue_radius']:7.3f}")
 
+def clouds_and_rest(args, rng, g, cases):
+
+    if "clouds" in args.parts:
+        print("2. full-rank Gaussian clouds (k strong dims + weak noise in 60 dims; N=600, 50 pts/class, sep=1)")
+        print("   raw D = participation ratio, raw R = PCA radius / centre norm (paper M2.3), mean over the 2 classes")
+        for k, rad in [(2, .5), (5, .5), (10, .5), (20, .5), (40, .5), (10, .25), (10, 1.), (10, 2.)]:
+            X = fullrank_clouds(rng, k=k, radius=rad)
+            r, raw = g(X), raw_geometry(X)
+            print(f"   k={k:3d} radius={rad:4.2f}  D_glue={r['glue_dimension']:6.2f} raw_D={raw[0]:6.2f}   "
+                  f"R_glue={r['glue_radius']:6.3f} raw_R={raw[1]:6.3f}  jittered={r['glue_jittered']:.0f}")
+    if "real" not in args.parts:
+        return
     print("3. real conditions: GLUE capacity vs 5 label shuffles")
     for name, X in cases.items():
         if not name.startswith("real"):

@@ -23,8 +23,10 @@ existing metrics (Chung 2018 anchor capacity/radius/dimension, Sorscher SNR), fo
 2. **Validate** (minimal pass done, `tests/validate_glue.py`, 2026-12-06):
    - GLUE vs simulated capacity: real XOR 0.0151 vs 0.0150, real LR 0.0186 vs 0.0180; synthetic within the coarse
      integer resolution of N*. Old Chung-2018 capacity is off (real LR 0.070 vs 0.018).
-   - Gaussian clouds: R rises with raw radius; D rises with raw dimension up to d=20, not at d=40. Inconclusive:
-     these clouds had fewer dimensions than points (jittered); redo with full-rank clouds.
+   - Full-rank Gaussian clouds (no jitter, `--parts clouds`): D rises with raw dimension k but compressed
+     (k=2..40: D 1.8 -> 3.6, raw PR 2 -> 22) and also rises with radius at fixed k (2.2 -> 8.4); R rises with radius
+     but saturates (~16) and is noisy across k. Monotone but not a raw-geometry proxy; before relying on D/R,
+     replicate the paper's exact Fig. S6 setup (Suppl. S2).
    - Label shuffles: shuffled capacity = 0.020 = Cover limit (2 / (200/2)) for any 200 points, so it is not a
      geometry null. Real labels sit below it (XOR 0.0151, LR 0.0186): pooling flips may put near-duplicate states
      in opposite classes. Check per-flip GLUE before trusting pooled geometry.
