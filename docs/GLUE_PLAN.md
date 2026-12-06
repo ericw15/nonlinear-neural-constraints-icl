@@ -35,6 +35,11 @@ existing metrics (Chung 2018 anchor capacity/radius/dimension, Sorscher SNR), fo
      raw R with sd ~0.03 (R=0.3..2 -> 0.6..1.7), smaller than R at large D. Both match the paper's text; its figure
      values are not in the extracted text, so this is a qualitative match. Signed anchors: R 2..15, noisy (fails).
      Global centring changes R by <~20%. GLUE numbers computed before commit 'unsigned anchors' are superseded.
+   - Paper correlated clouds (`--parts corr`: R=1, D=4, no centring, 3 reps): centre alignment tracks the raw centre
+     cosine exactly (0.01/0.17/0.64); capacity falls with centre and rises with axis correlation, as in the paper.
+     **Axis alignment fails** (raw axis cosine 0.65 -> ~0); restricting to draws where both manifolds have support
+     and label-signing the axis parts did not fix it (reverted). Do not use glue_axis_align or
+     glue_center_axis_align until resolved. With our centring, 2-class centre alignment is ~-0.95 by construction.
    - Label shuffles: shuffled capacity = 0.020 = Cover limit (2 / (200/2)) for any 200 points, so it is not a
      geometry null. Real labels sit below it (XOR 0.0151, LR 0.0186): pooling flips may put near-duplicate states
      in opposite classes. Check per-flip GLUE before trusting pooled geometry.

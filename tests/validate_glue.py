@@ -77,6 +77,21 @@ def paper_s6_clouds(rng, R, D, N=1000, P=2, M=200):
     return out
 
 
+def paper_corr_clouds(rng, rho_c, rho_a, R=1.0, D=4, N=1000, M=200):
+    """Paper Suppl. S2.2, 2 manifolds: centres and each axis pair mixed by sqrt([[1, rho^2], [rho^2, 1]]), psi=0.
+    Returns the clouds and the generated (raw) centre and mean axis cosines."""
+    A = lambda r: np.real(__import__("scipy.linalg", fromlist=["sqrtm"]).sqrtm(np.array([[1, r * r], [r * r, 1]])))
+    cos = lambda a, b: a @ b / np.linalg.norm(a) / np.linalg.norm(b)
+    u0 = A(rho_c) @ (rng.standard_normal((2, N)) / np.sqrt(N))                     # (2, N) centres
+    U = np.stack([A(rho_a) @ (rng.standard_normal((2, N)) / np.sqrt(N)) for _ in range(D)], axis=1)  # (2, D, N)
+    out = []
+    for mu in range(2):
+        b = rng.standard_normal((M, D))
+        b /= np.linalg.norm(b, axis=1, keepdims=True)
+        out.append(u0[mu] + R * b @ U[mu])
+    return out, cos(u0[0], u0[1]), np.mean([cos(U[0, i], U[1, i]) for i in range(D)])
+
+
 def raw_geometry(X):
     """Participation ratio and PCA radius / centre norm (after global centring), averaged over classes."""
     mu = np.concatenate(X).mean(0)
@@ -101,7 +116,7 @@ def real_condition(exp_dir, axis, target=33, record=33, pos=228):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--real", nargs="*", default=[], help="EXP_DIR:AXIS pairs")
-    ap.add_argument("--parts", nargs="+", choices=["capacity", "clouds", "s6", "real"], default=["capacity", "clouds", "s6", "real"])
+    ap.add_argument("--parts", nargs="+", choices=["capacity", "clouds", "s6", "corr", "real"], default=["capacity", "clouds", "s6", "corr", "real"])
     args = ap.parse_args()
     rng = np.random.default_rng(0)
     g = lambda X, **kw: glue_analysis(X, device="cpu", **kw)
@@ -154,6 +169,20 @@ def clouds_and_rest(args, rng, g, cases):
                     row += (f" | c={str(center)[0]} s={str(signed)[0]}: R={v[:, 0].mean():5.2f} ({v[:, 0].std():.2f})"
                             f" D={v[:, 1].mean():5.2f}")
                 print(row + f" | jittered={v[:, 2].mean():.0f}")
+    if "corr" in args.parts:
+        print("2c. paper correlated clouds (N=1000, P=2, M=200, R=1, D=4), 3 reps, mean; no centring unless noted")
+        for rc, ra, center in [(0, 0, False), (.4, 0, False), (.8, 0, False), (0, .4, False), (0, .8, False),
+                               (.8, 0, True)]:
+            rows = []
+            for k in range(3):
+                X, c_raw, a_raw = paper_corr_clouds(np.random.default_rng(10 + k), rc, ra)
+                q = g(X, center=center, seed=k)
+                rows.append([c_raw, a_raw, q["glue_center_align"], q["glue_axis_align"], q["glue_center_axis_align"],
+                             q["glue_capacity"]])
+            m = np.mean(rows, axis=0)
+            print(f"    rho_c={rc:.1f} rho_a={ra:.1f}{' centred' if center else '        '}  raw: centre cos={m[0]:5.2f}"
+                  f" axis cos={m[1]:5.2f} | glue: centre={m[2]:5.2f} axis={m[3]:5.2f} centre-axis={m[4]:5.2f}"
+                  f" capacity={m[5]:.3f}")
     if "real" not in args.parts:
         return
     print("3. real conditions: GLUE capacity vs 5 label shuffles")
