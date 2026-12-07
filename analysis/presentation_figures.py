@@ -19,7 +19,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.colors import LinearSegmentedColormap
 from scipy.ndimage import uniform_filter1d
-from scipy.stats import pearsonr
+from scipy.stats import pearsonr, ttest_rel
 
 from configs.settings import axis_file_to_display
 
@@ -311,6 +311,42 @@ def fig_layers(by_layer, out):
     save(fig, out, "06_accuracy_by_layer")
 
 
+def fig_learning_table(acc, out):
+    """Table: accuracy in the first 50 vs last 100 examples per task, paired t-test across experiments,
+    Bonferroni-corrected over the 14 tasks."""
+    rows = []
+    for f, lab, fam in TASKS:
+        a = acc[f]
+        early, late = a[:, :50].mean(1), a[:, -100:].mean(1)
+        t, p = ttest_rel(late, early)
+        rows.append((lab, fam, early.mean(), late.mean(), (late - early).mean(), t, min(1.0, p * len(TASKS))))
+    cols = [("Task", 0.04, "left"), ("First 50", 0.33, "right"), ("Last 100", 0.47, "right"),
+            ("Gain", 0.60, "right"), ("Paired t", 0.72, "right"), ("p (Bonferroni)", 0.97, "right")]
+    fig, ax = plt.subplots(figsize=(9.0, 5.2))
+    ax.axis("off")
+    n = len(rows)
+    y = lambda i: 1 - (i + 1.6) / (n + 2)
+    for name, x, ha in cols:
+        ax.text(x, y(-1), name, ha=ha, va="center", fontsize=12, fontweight="bold", color=INK, transform=ax.transAxes)
+    ax.plot([0.0, 1.0], [y(-0.45)] * 2, color=INK2, lw=1, transform=ax.transAxes, clip_on=False)
+    prev = None
+    for i, (lab, fam, e, l, g, t, p) in enumerate(rows):
+        if prev is not None and fam != prev:
+            ax.plot([0.0, 1.0], [y(i - 0.5)] * 2, color=GRID, lw=1, transform=ax.transAxes, clip_on=False)
+        prev = fam
+        ax.plot(0.015, y(i), "o", ms=8, color=FAM[fam][1], transform=ax.transAxes, clip_on=False)
+        cells = [lab, f"{e:.3f}", f"{l:.3f}", f"{g:+.3f}", f"{t:.1f}", f"{p:.0e}".replace("e-0", "e-")]
+        for (name, x, ha), v in zip(cols, cells):
+            ax.text(x, y(i), v, ha=ha, va="center", fontsize=11, color=INK if name == "Task" else INK2,
+                    transform=ax.transAxes)
+    handles = [plt.Line2D([], [], color=c, marker="o", ls="", ms=8) for _, c in FAM.values()]
+    fig.legend(handles, [n_ for n_, _ in FAM.values()], loc="lower center", ncol=3, frameon=False,
+               bbox_to_anchor=(0.5, 0.02))
+    ax.set_title("Accuracy in the first 50 vs. last 100 examples\n(layers 8-33; paired t-test across 100 "
+                 "experiments, Bonferroni-corrected over 14 tasks)", fontsize=12)
+    save(fig, out, "07_learning_significance")
+
+
 def main():
     ap = argparse.ArgumentParser()
     for a in ("exp_dir", "prep_dir", "glue_dir", "glue_corr", "out"):
@@ -329,6 +365,7 @@ def main():
                      name_out="04c_geometry_vs_accuracy_layer16", summary=False)
     fig_trajectories(glue, args.out)
     fig_layers(by_layer, args.out)
+    fig_learning_table(acc, args.out)
 
 
 if __name__ == "__main__":
