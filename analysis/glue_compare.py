@@ -114,8 +114,8 @@ def main():
         if log:
             ax.set_yscale("log")
     axs[-1].legend(fontsize=6, frameon=False, loc="center left", bbox_to_anchor=(1.01, 0.5))
-    fig.suptitle(f"GLUE geometry, record layer {RECORD}, mean over labeling layers {LAYERS}; "
-                 "solid = LR/PC (linear), dashed = rule axes; saved every example to 200, then every 10",
+    fig.suptitle(f"GLUE geometry, record layer {RECORD}, mean over labeling layers {LAYERS}. "
+                 "Solid = LR/PC (linear), dashed = rule axes. Saved every example to 200, then every 10",
                  fontsize=9)
     plt.savefig(out / "glue_vs_examples.png")
     print(f"\nwrote {out}/glue_summary.csv, glue_accuracy_correlations.csv, glue_vs_examples.png")

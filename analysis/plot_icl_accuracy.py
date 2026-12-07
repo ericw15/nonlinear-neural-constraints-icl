@@ -123,7 +123,7 @@ def main():
         ax.plot([], [], color=colour, lw=2.0, label=label)
     ax.axhline(0.5, color="gray", ls=":", lw=0.8)
     ax.set_xlabel("Number of examples"); ax.set_ylabel("Accuracy (vs shown label)")
-    ax.set_title(f"layers {layers_note}; band = ±1 SEM over {n_main} experiments", fontsize=7)
+    ax.set_title(f"layers {layers_note}, band = ±1 SEM over {n_main} experiments", fontsize=7)
     ax.legend(fontsize=6, frameon=False, loc="center left", bbox_to_anchor=(1.01, 0.5))
     for s in ("top", "right"):
         ax.spines[s].set_visible(False)
@@ -142,7 +142,7 @@ def main():
                 a.plot([], [], color=cmap(j / max(len(kept) - 1, 1)), lw=2, label=f"layer {l}")
             a.axhline(0.5, color="gray", ls=":", lw=0.8)
             a.set_xlabel("Number of examples"); a.set_ylabel("Accuracy (vs shown label)")
-            a.set_title(f"{axis_display_name(ax_)}; band = ±1 SEM over {by_layer.shape[0]} experiments", fontsize=7)
+            a.set_title(f"{axis_display_name(ax_)}, band = ±1 SEM over {by_layer.shape[0]} experiments", fontsize=7)
             a.legend(fontsize=6, frameon=False)
             for s in ("top", "right"):
                 a.spines[s].set_visible(False)

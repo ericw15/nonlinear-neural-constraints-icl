@@ -135,7 +135,7 @@ def fig_accuracy(acc, out):
     axs[0].set_ylim(lo, hi)
     axs[0].set_ylabel("Accuracy (vs shown label)")
     handles = [plt.Line2D([], [], color=c, lw=3) for _, c in FAM.values()]
-    fig.suptitle("ICL accuracy by label rule (labeling layers 8-33; band = ±1 SEM over 100 experiments; "
+    fig.suptitle("ICL accuracy by label rule (labeling layers 8-33, band = ±1 SEM over 100 experiments, "
                  "dashed gray = chance)", fontsize=13)
     fig.tight_layout(rect=(0, 0.08, 1, 1))
     fig.legend(handles, [n for n, _ in FAM.values()], loc="lower center", ncol=3, frameon=False,
@@ -152,7 +152,7 @@ def fig_accuracy(acc, out):
         ax.text(r.acc + 0.006, i, f"{r.acc:.3f}", va="center", fontsize=10, color=INK2)
     ax.set_yticks(range(len(late)), late.task)
     ax.set_xlim(0.48, 0.76)
-    ax.set_xlabel("Accuracy, last 100 examples (layers 8-33; SEM ≈ 0.002, smaller than the markers)")
+    ax.set_xlabel("Accuracy, last 100 examples (layers 8-33, SEM ≈ 0.002, smaller than the markers)")
     ax.grid(axis="y", visible=False)
     handles = [plt.Line2D([], [], color=c, marker="o", ls="", ms=8) for _, c in FAM.values()]
     ax.legend(handles, [n for n, _ in FAM.values()], loc="lower right", frameon=False)
@@ -220,7 +220,7 @@ def fig_correlations(glue, late, glue_corr, old_corr, out, record=RECORD, name_o
     fig.legend(handles, [n for n, _ in FAM.values()], loc="lower center", ncol=3, frameon=False,
                bbox_to_anchor=(0.5, -0.1))
     where = "the final layer, read out by lm_head" if record == 33 else "a middle layer, not read out"
-    fig.suptitle(f"Geometry at record layer {record} ({where}) vs. accuracy, 14 tasks; within groups = "
+    fig.suptitle(f"Geometry at record layer {record} ({where}) vs. accuracy, 14 tasks. Within groups = "
                  "r after centring each group (LR/PC1-8/diag vs. the rest)", fontsize=13)
     fig.tight_layout()
     save(fig, out, name_out)
@@ -254,7 +254,7 @@ def fig_correlations(glue, late, glue_corr, old_corr, out, record=RECORD, name_o
     ax.set_yticks(range(len(rows)), [r[0] for r in rows])
     ax.invert_yaxis()
     ax.set_xlim(-1.05, 1.05)
-    ax.set_xlabel("Pearson r with ICL accuracy (final layer; units = axis × layer × position)")
+    ax.set_xlabel("Pearson r with ICL accuracy (final layer, units = axis × layer × position)")
     ax.grid(axis="y", visible=False)
     h = [plt.Line2D([], [], color=c, marker="o", ls="", ms=9) for _, _, c in conds]
     ax.legend(h, [c for c, _, _ in conds], loc="lower center", bbox_to_anchor=(0.5, -0.42), ncol=2, frameon=False)
@@ -284,7 +284,7 @@ def fig_trajectories(glue, out):
     ax.set_ylabel("Effective radius")
     handles = [plt.Line2D([], [], color=c, lw=3) for _, c in FAM.values()]
     ax.legend(handles, [n for n, _ in FAM.values()], loc="upper left", frameon=False)
-    ax.set_title("Effective dimension vs. effective radius over examples (dot = start, arrow = 490; 31-pt smooth)")
+    ax.set_title("Effective dimension vs. effective radius over examples (dot = start, arrow = 490, 31-pt smooth)")
     save(fig, out, "05_geometry_trajectories")
 
 
@@ -342,7 +342,7 @@ def fig_learning_table(acc, out):
     handles = [plt.Line2D([], [], color=c, marker="o", ls="", ms=8) for _, c in FAM.values()]
     fig.legend(handles, [n_ for n_, _ in FAM.values()], loc="lower center", ncol=3, frameon=False,
                bbox_to_anchor=(0.5, 0.02))
-    ax.set_title("Accuracy in the first 50 vs. last 100 examples\n(layers 8-33; paired t-test across 100 "
+    ax.set_title("Accuracy in the first 50 vs. last 100 examples\n(layers 8-33, paired t-test across 100 "
                  "experiments, Bonferroni-corrected over 14 tasks)", fontsize=12)
     save(fig, out, "07_learning_significance")
 
