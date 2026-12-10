@@ -347,6 +347,53 @@ def fig_learning_table(acc, out):
     save(fig, out, "07_learning_significance")
 
 
+def corr_by_record_layer(glue_dir, late, records=(0, 8, 16, 24, 33)):
+    """Pearson r (overall and within groups) between each task's late GLUE value and late accuracy, per record
+    layer. Saturated metrics (spread < 1e-4 of the mean) give NaN."""
+    meta = {lab: (f, fam) for f, lab, fam in TASKS}
+    grp = np.array([late.loc[l, "fam"] == "lin" for l in late.index])
+    acc = late.acc.to_numpy()
+    rows = []
+    for rl in records:
+        g = load_glue(glue_dir, rl)
+        for m, name in METRICS:
+            v = np.array([g[meta[l][0]].loc[lambda d: d.n_examples >= 400, m].mean() for l in late.index])
+            if np.ptp(v) < 1e-4 * abs(v.mean()):
+                rows.append((rl, name, np.nan, np.nan))
+                continue
+            xw, yw = acc.copy(), v.copy()
+            for gv in (True, False):
+                xw[grp == gv] -= xw[grp == gv].mean()
+                yw[grp == gv] -= yw[grp == gv].mean()
+            rows.append((rl, name, pearsonr(acc, v)[0], pearsonr(xw, yw)[0]))
+    return pd.DataFrame(rows, columns=["record_layer", "metric", "r_all", "r_within"])
+
+
+def fig_corr_by_layer(glue_dir, late, out):
+    df = corr_by_record_layer(glue_dir, late)
+    df.round(3).to_csv(out / "08_correlation_by_record_layer.csv", index=False)
+    fig, axs = plt.subplots(1, 4, figsize=(13.33, 3.9), sharey=True)
+    for ax, (_, name) in zip(axs, METRICS):
+        d = df[df.metric == name]
+        for col, lab, c in (("r_all", "Overall (14 tasks)", FAM["lin"][1]),
+                            ("r_within", "Within groups", FAM["nonlin"][1])):
+            ax.plot(d.record_layer, d[col], "-o", color=c, lw=2, ms=7, label=lab)
+        for rl in d.record_layer[d.r_all.isna()]:
+            ax.text(rl, 0.0, "saturated", rotation=90, ha="center", va="center", fontsize=9, color=INK2)
+        ax.axhline(0, color=INK2, lw=1)
+        ax.set_title(name)
+        ax.set_xticks([0, 8, 16, 24, 33])
+        ax.set_xlabel("Record layer")
+        ax.set_ylim(-1.05, 1.05)
+    axs[0].set_ylabel("Pearson r with accuracy")
+    fig.legend(*axs[0].get_legend_handles_labels(), loc="lower center", ncol=2, frameon=False,
+               bbox_to_anchor=(0.5, -0.06))
+    fig.suptitle("Correlation of late GLUE metrics with late accuracy by record layer (labeling layers 8-33, "
+                 "layer 33 = input to lm_head)", fontsize=13)
+    fig.tight_layout()
+    save(fig, out, "08_correlation_by_record_layer")
+
+
 def main():
     ap = argparse.ArgumentParser()
     for a in ("exp_dir", "prep_dir", "glue_dir", "glue_corr", "out"):
@@ -366,6 +413,7 @@ def main():
     fig_trajectories(glue, args.out)
     fig_layers(by_layer, args.out)
     fig_learning_table(acc, args.out)
+    fig_corr_by_layer(args.glue_dir, late, args.out)
 
 
 if __name__ == "__main__":
