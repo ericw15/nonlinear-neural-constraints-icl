@@ -3,7 +3,7 @@
 The ICL pipeline turns a per-layer score into a shown label as `int(score >= 0)` (see
 `neurofeedback.generate_ICL_examples`). So a nonlinear label rule needs no change to label generation: it only
 needs an example-scores file whose per-layer score has the right sign. For XOR of sign(PC_a) and sign(PC_b) the score
-is the product s_a * s_b, which is >= 0 exactly when the two signs agree. Scores are std-normalised PC projections
+is the product s_a * s_b, which is >= 0 exactly when the two signs agree. Scores are std-normalized PC projections
 (threshold 0), so the classes are balanced up to the balance of the individual PC signs.
 
 Reads  results/<model>/<dataset>/hidden_<method>_pcascore_pc{a,b}_example_scores.pkl
@@ -32,7 +32,7 @@ def xor_axis_name(pc_a: int, pc_b: int, threshold: str = "zero") -> str:
 def build_xor_scores(scores_a: pd.DataFrame, scores_b: pd.DataFrame, threshold: str = "zero") -> pd.DataFrame:
     """Per-layer XOR score table from two PC score tables (same sentences, same layer columns).
 
-    threshold="zero"  : sign relative to 0, the pipeline's convention (scores are mean-centred on the training split).
+    threshold="zero"  : sign relative to 0, the pipeline's convention (scores are mean-centered on the training split).
     threshold="median": sign relative to each layer's median over these sentences, so both marginals are exactly
                         50/50 at every layer. Matters where a PC's score distribution is skewed (e.g. PC1 at layer 0
                         of gemma3_4b: 32% positive), which otherwise lets a single PC partially predict the XOR label.
@@ -44,10 +44,10 @@ def build_xor_scores(scores_a: pd.DataFrame, scores_b: pd.DataFrame, threshold: 
     layers = [c for c in scores_a.columns if c != "sentences"]
     if layers != [c for c in scores_b.columns if c != "sentences"]:
         raise ValueError("The two score tables have different layer columns")
-    def centred(df, layer):
+    def centered(df, layer):
         x = df[layer].to_numpy()
         return x - np.median(x) if threshold == "median" else x
-    out = pd.DataFrame({layer: centred(scores_a, layer) * centred(scores_b, layer) for layer in layers})
+    out = pd.DataFrame({layer: centered(scores_a, layer) * centered(scores_b, layer) for layer in layers})
     out["sentences"] = scores_a["sentences"].to_numpy()
     return out
 

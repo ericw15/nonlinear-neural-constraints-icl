@@ -1,7 +1,7 @@
 """Slide figures (16:9-friendly) for the label-rule experiments: tasks, accuracy, GLUE geometry, correlations.
 
 Reads (read-only) the partner run (scores_*.npz, prep score tables, old-metric correlations) and our stored GLUE CSVs;
-writes PNG (200 dpi) + PDF to --out. Colour = task family (reference palette slots 1-3, validated all-pairs in light
+writes PNG (200 dpi) + PDF to --out. Color = task family (reference palette slots 1-3, validated all-pairs in light
 mode); tasks within a family are told apart by direct labels and line style. Geometry: record layer 33, mean over
 labeling layers 8-33 (layer 0 excluded). numpy/pandas/matplotlib only.
 
@@ -221,7 +221,7 @@ def fig_correlations(glue, late, glue_corr, old_corr, out, record=RECORD, name_o
                bbox_to_anchor=(0.5, -0.1))
     where = "the final layer, read out by lm_head" if record == 33 else "a middle layer, not read out"
     fig.suptitle(f"Geometry at record layer {record} ({where}) vs. accuracy, 14 tasks. Within groups = "
-                 "r after centring each group (LR/PC1-8/diag vs. the rest)", fontsize=13)
+                 "r after centering each group (LR/PC1-8/diag vs. the rest)", fontsize=13)
     fig.tight_layout()
     save(fig, out, name_out)
     if not summary:

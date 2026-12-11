@@ -1,7 +1,7 @@
 """Minimal validation of analysis/glue_metrics.py (paper checks: Def. 1 / M3.2, Fig. S3, Fig. S6). CPU node:
     python -m tests.validate_glue [--real_dirs DIR:AXIS ...]
 1. GLUE capacity vs simulated capacity alpha_sim = P / N*, N* = smallest projection dimension with
-   P(linearly separable) >= 0.5 (homogeneous classifier, same centred points as GLUE); also the repo's old
+   P(linearly separable) >= 0.5 (homogeneous classifier, same centered points as GLUE); also the repo's old
    Chung-2018 capacity (compute_manifold_geometry) for comparison.
 2. Gaussian clouds: effective dimension should rise with raw dimension, effective radius with raw radius.
 3. Real conditions: GLUE capacity vs label-shuffled nulls.
@@ -65,9 +65,9 @@ def fullrank_clouds(rng, N=600, M=50, k=10, radius=0.5, sep=1.0, n_weak=60, weak
 
 
 def paper_s6_clouds(rng, R, D, N=1000, P=2, M=200):
-    """Paper Suppl. S2.2, uncorrelated case: independent random centres and D axes (iid N(0, 1/N) coordinates, so
+    """Paper Suppl. S2.2, uncorrelated case: independent random centers and D axes (iid N(0, 1/N) coordinates, so
     norms ~1), points = u0 + R * sum_i u_i b_i with b uniform on the unit sphere in R^D. The pseudocode does not say
-    where R enters; scaling the axes by R makes the raw radius / centre norm equal R."""
+    where R enters; scaling the axes by R makes the raw radius / center norm equal R."""
     out = []
     for _ in range(P):
         u0, U = rng.standard_normal(N) / np.sqrt(N), rng.standard_normal((D, N)) / np.sqrt(N)
@@ -78,11 +78,11 @@ def paper_s6_clouds(rng, R, D, N=1000, P=2, M=200):
 
 
 def paper_corr_clouds(rng, rho_c, rho_a, R=1.0, D=4, N=1000, M=200):
-    """Paper Suppl. S2.2, 2 manifolds: centres and each axis pair mixed by sqrt([[1, rho^2], [rho^2, 1]]), psi=0.
-    Returns the clouds and the generated (raw) centre and mean axis cosines."""
+    """Paper Suppl. S2.2, 2 manifolds: centers and each axis pair mixed by sqrt([[1, rho^2], [rho^2, 1]]), psi=0.
+    Returns the clouds and the generated (raw) center and mean axis cosines."""
     A = lambda r: np.real(__import__("scipy.linalg", fromlist=["sqrtm"]).sqrtm(np.array([[1, r * r], [r * r, 1]])))
     cos = lambda a, b: a @ b / np.linalg.norm(a) / np.linalg.norm(b)
-    u0 = A(rho_c) @ (rng.standard_normal((2, N)) / np.sqrt(N))                     # (2, N) centres
+    u0 = A(rho_c) @ (rng.standard_normal((2, N)) / np.sqrt(N))                     # (2, N) centers
     U = np.stack([A(rho_a) @ (rng.standard_normal((2, N)) / np.sqrt(N)) for _ in range(D)], axis=1)  # (2, D, N)
     out = []
     for mu in range(2):
@@ -93,7 +93,7 @@ def paper_corr_clouds(rng, rho_c, rho_a, R=1.0, D=4, N=1000, M=200):
 
 
 def raw_geometry(X):
-    """Participation ratio and PCA radius / centre norm (after global centring), averaged over classes."""
+    """Participation ratio and PCA radius / center norm (after global centering), averaged over classes."""
     mu = np.concatenate(X).mean(0)
     D, R = [], []
     for m in X:
@@ -150,7 +150,7 @@ def clouds_and_rest(args, rng, g, cases):
 
     if "clouds" in args.parts:
         print("2. full-rank Gaussian clouds (k strong dims + weak noise in 60 dims; N=600, 50 pts/class, sep=1)")
-        print("   raw D = participation ratio, raw R = PCA radius / centre norm (paper M2.3), mean over the 2 classes")
+        print("   raw D = participation ratio, raw R = PCA radius / center norm (paper M2.3), mean over the 2 classes")
         for k, rad in [(2, .5), (5, .5), (10, .5), (20, .5), (40, .5), (10, .25), (10, 1.), (10, 2.)]:
             X = fullrank_clouds(rng, k=k, radius=rad)
             r, raw = g(X), raw_geometry(X)
@@ -158,7 +158,7 @@ def clouds_and_rest(args, rng, g, cases):
                   f"R_glue={r['glue_radius']:6.3f} raw_R={raw[1]:6.3f}  jittered={r['glue_jittered']:.0f}")
     if "s6" in args.parts:
         print("2b. paper Fig. S6 setup (N=1000, P=2, M=200, points on a D-sphere of radius R), 5 reps, mean (sd)")
-        print("    c=centring on global mean (paper: none), s=signed anchors for the centre/axis split (literal S1.4)")
+        print("    c=centering on global mean (paper: none), s=signed anchors for the center/axis split (literal S1.4)")
         for R in (0.3, 0.6, 1.0, 2.0):
             for D in (2, 5, 10):
                 row = f"    R={R:3.1f} D={D:2d}"
@@ -170,7 +170,7 @@ def clouds_and_rest(args, rng, g, cases):
                             f" D={v[:, 1].mean():5.2f}")
                 print(row + f" | jittered={v[:, 2].mean():.0f}")
     if "corr" in args.parts:
-        print("2c. paper correlated clouds (N=1000, P=2, M=200, R=1, D=4), 3 reps, mean; no centring unless noted")
+        print("2c. paper correlated clouds (N=1000, P=2, M=200, R=1, D=4), 3 reps, mean; no centering unless noted")
         for rc, ra, center in [(0, 0, False), (.4, 0, False), (.8, 0, False), (0, .4, False), (0, .8, False),
                                (.8, 0, True)]:
             rows = []
@@ -180,8 +180,8 @@ def clouds_and_rest(args, rng, g, cases):
                 rows.append([c_raw, a_raw, q["glue_center_align"], q["glue_axis_align"], q["glue_center_axis_align"],
                              q["glue_capacity"]])
             m = np.mean(rows, axis=0)
-            print(f"    rho_c={rc:.1f} rho_a={ra:.1f}{' centred' if center else '        '}  raw: centre cos={m[0]:5.2f}"
-                  f" axis cos={m[1]:5.2f} | glue: centre={m[2]:5.2f} axis={m[3]:5.2f} centre-axis={m[4]:5.2f}"
+            print(f"    rho_c={rc:.1f} rho_a={ra:.1f}{' centered' if center else '        '}  raw: center cos={m[0]:5.2f}"
+                  f" axis cos={m[1]:5.2f} | glue: center={m[2]:5.2f} axis={m[3]:5.2f} center-axis={m[4]:5.2f}"
                   f" capacity={m[5]:.3f}")
     if "real" not in args.parts:
         return

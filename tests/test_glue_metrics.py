@@ -13,13 +13,13 @@ MAIN = ["glue_capacity", "glue_dimension", "glue_radius", "glue_utility"]
 
 
 def clouds(seed=0, n=40, N=120, d=10, sep=1.0, sizes=None):
-    """Two Gaussian clouds in a d-dim subspace of R^N, centres sep apart."""
+    """Two Gaussian clouds in a d-dim subspace of R^N, centers sep apart."""
     rng = np.random.default_rng(seed)
     sizes = sizes or (n, n)
     basis = np.linalg.qr(rng.standard_normal((N, d + 1)))[0]
     out = []
     for k, m in enumerate(sizes):
-        c = (1 if k == 0 else -1) * sep / 2 * basis[:, 0]             # centres at +-sep/2
+        c = (1 if k == 0 else -1) * sep / 2 * basis[:, 0]             # centers at +-sep/2
         out.append(c + 0.5 * rng.standard_normal((m, d)) @ basis[:, 1:].T)
     return out
 

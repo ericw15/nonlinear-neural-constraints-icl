@@ -5,11 +5,11 @@ existing metrics (Chung 2018 anchor capacity/radius/dimension, Sorscher SNR), fo
 (LR/PC axes, `xor_task.py`, `rule_tasks.py`).
 
 ## Conventions
-- **Centering:** all points are centred on the global mean (pooled over classes) before geometry. The existing
+- **Centering:** all points are centered on the global mean (pooled over classes) before geometry. The existing
   capacity solver already does this. SNR, participation ratio and the LR probe are translation-invariant.
-  GLUE is not, so `analysis/glue_metrics.py` centres explicitly.
-- **Anchor signs:** centre/axis parts come from the unsigned support points (points on the manifold). The literal
-  S1.4 reading (centre = mean of signed anchors y*x) gives centres ~0 for 2 classes, because the two one-vs-rest
+  GLUE is not, so `analysis/glue_metrics.py` centers explicitly.
+- **Anchor signs:** center/axis parts come from the unsigned support points (points on the manifold). The literal
+  S1.4 reading (center = mean of signed anchors y*x) gives centers ~0 for 2 classes, because the two one-vs-rest
   dichotomies are mirror images. It failed the paper's Fig. S6 check (below). Option `signed=True` keeps it.
 - **Paper inconsistencies:** radius and utility use the M3.3/S1 forms (Algorithm 1's versions break
   `capacity = Psi (1 + R^-2) / D`). Alignments are cosines (Algorithm 1).
@@ -34,17 +34,17 @@ existing metrics (Chung 2018 anchor capacity/radius/dimension, Sorscher SNR), fo
      unsigned anchors D tracks raw D at large R (R=2: 2.2/4.9/9.4 for D=2/5/10) and undershoots at small R. R tracks
      raw R with sd ~0.03 (R=0.3..2 -> 0.6..1.7), smaller than R at large D. Both match the paper's text. Its figure
      values are not in the extracted text, so this is a qualitative match. Signed anchors: R 2..15, noisy (fails).
-     Global centring changes R by <~20%. GLUE numbers computed before commit 'unsigned anchors' are superseded.
-   - Paper correlated clouds (`--parts corr`: R=1, D=4, no centring, 3 reps): centre alignment tracks the raw centre
-     cosine exactly (0.01/0.17/0.64). Capacity falls with centre and rises with axis correlation, as in the paper.
+     Global centering changes R by <~20%. GLUE numbers computed before commit 'unsigned anchors' are superseded.
+   - Paper correlated clouds (`--parts corr`: R=1, D=4, no centering, 3 reps): center alignment tracks the raw center
+     cosine exactly (0.01/0.17/0.64). Capacity falls with center and rises with axis correlation, as in the paper.
      Axis alignment as written in Algorithm 1 (mean per-draw cosine) fails (0.65 -> ~0). Diagnosis: anchors are
      correct (inside their axis spans, and their subspaces reproduce the true principal cosines), but the per-draw
      relative sign of the two axis parts flips, so signed cosines cancel (|cos| 0.29 vs 0.03). Fix (our construction):
      sign-free subspace overlap of the axis parts, active draws only. Tracks raw axis cosine (0.01/0.17/0.65 ->
-     0.07/0.18/0.64. 0.07 is a finite-size floor), unaffected by centre correlation or centring.
-     glue_center_axis_align is disabled (NaN): same per-draw sign problem, never tested with nonzero centre-axis
+     0.07/0.18/0.64. 0.07 is a finite-size floor), unaffected by center correlation or centering.
+     glue_center_axis_align is disabled (NaN): same per-draw sign problem, never tested with nonzero center-axis
      correlation, not used in the paper's results.
-     With our centring, 2-class centre alignment is ~-0.95 by construction.
+     With our centering, 2-class center alignment is ~-0.95 by construction.
    - Label shuffles: shuffled capacity = 0.020 = Cover limit (2 / (200/2)) for any 200 points, so it is not a
      geometry null. Real labels sit below it (XOR 0.0151, LR 0.0186): pooling flips may put near-duplicate states
      in opposite classes. Check per-flip GLUE before trusting pooled geometry.

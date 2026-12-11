@@ -16,14 +16,14 @@ plus summary statistics: anchor center norm, anchor radius ||s1||_rms / ||s0||, 
 alignment (mean pairwise cosine over manifolds mu != nu).
 
 Choices (see docs/GLUE_PLAN.md):
-  * Centre/axis parts are taken from the unsigned support points (signed=True gives the literal S1.4 reading).
+  * Center/axis parts are taken from the unsigned support points (signed=True gives the literal S1.4 reading).
   * Axis alignment is a sign-free subspace overlap of the manifolds' anchor axis parts (our construction): the
     paper's mean per-draw cosine cancels because the axis parts' relative sign flips between draws.
-    Centre-axis alignment is disabled (always NaN, column kept): the paper's per-draw cosine has the same sign
-    problem, was never tested with nonzero centre-axis correlation, and is not used in the paper's results.
+    Center-axis alignment is disabled (always NaN, column kept): the paper's per-draw cosine has the same sign
+    problem, was never tested with nonzero center-axis correlation, and is not used in the paper's results.
   * Radius and utility use the M3.3/S1 forms; Algorithm 1 prints different ones (1 - E[c]/E[a], and E[a]-E[c] in R's
     denominator) that break the capacity identity. Alignments are cosines, as in Algorithm 1.
-  * Points are centred on the global mean of all points first (repo-wide convention; GLUE is not translation-invariant).
+  * Points are centered on the global mean of all points first (repo-wide convention; GLUE is not translation-invariant).
   * If a manifold's points are linearly dependent, its anchor is not unique (only capacity is); as in the paper (M3.1),
     tiny Gaussian noise (1e-6 x RMS norm) is added when N >= total points, flagged in glue_jittered; glue_independent=0
     marks results whose anchors are still not unique (N < total points). Jittered problems are ill-conditioned, so
@@ -34,7 +34,7 @@ Choices (see docs/GLUE_PLAN.md):
     condition vs ~1.1 s for "pgd", which also failed to converge at the first ICL position.
     solver="pgd": batched FISTA on the dual (reuses manifold_analysis._solve_dual_nesterov) plus an exact re-solve on
     the found support; kept for larger problems.
-  * With 2 classes and global centering the class centres are nearly opposite, so glue_center_align is close to -1
+  * With 2 classes and global centering the class centers are nearly opposite, so glue_center_align is close to -1
     by construction; it is informative only for P > 2.
 
 Input convention matches compute_manifold_geometry: each manifold is (n_points, n_features).
@@ -158,10 +158,10 @@ def _subspace_overlap(A, B):
 def glue_from_anchors(S, T, Y=None, signed=False, active=None):
     """GLUE capacity and geometry from anchors S (n_t, P, r), draws T (n_t, r) and dichotomies Y (n_t, P).
 
-    signed=False (default): split the unsigned support points x_mu = y_mu * s_mu (points on the manifold) into centre
+    signed=False (default): split the unsigned support points x_mu = y_mu * s_mu (points on the manifold) into center
     and axis parts. Only capacity is independent of this choice (dimension uses S1 = S - S0).
-    signed=True: literal S1.4 (centre = mean of the signed anchors). With 2 manifolds and one-vs-rest, the two
-    dichotomies are mirror images, so signed centres average to ~0 and the radius blows up (it did not reproduce the
+    signed=True: literal S1.4 (center = mean of the signed anchors). With 2 manifolds and one-vs-rest, the two
+    dichotomies are mirror images, so signed centers average to ~0 and the radius blows up (it did not reproduce the
     paper's Fig. S6; see docs/GLUE_PLAN.md)."""
     n_t, P, _ = S.shape
     if not signed and Y is not None:
@@ -203,10 +203,10 @@ def glue_analysis(manifolds, n_t=200, dichotomies=None, center=True, solver="nnl
                   device=None, dtype=torch.float64, T=None, Y=None, jitter=True, signed=False):
     """GLUE metrics for a list of P manifolds, each (n_points, n_features). Returns a dict of floats (GLUE_KEYS).
     jitter: add tiny noise when a manifold's points are linearly dependent (see _make_independent).
-    signed: centre/axis split on signed anchors (literal S1.4) instead of unsigned support points (see glue_from_anchors).
+    signed: center/axis split on signed anchors (literal S1.4) instead of unsigned support points (see glue_from_anchors).
 
     dichotomies: (n_y, P) array in {+1,-1}; default one-vs-rest. T (n_t, r) and Y (n_t, P) may be passed to reuse
-    the same draws across solvers (r = rank of the centred points; see _span_coordinates)."""
+    the same draws across solvers (r = rank of the centered points; see _span_coordinates)."""
     device = _resolve_device(device)
     X = [torch.as_tensor(m, device=device, dtype=dtype) for m in manifolds]
     if center:

@@ -2,7 +2,7 @@
 
 Writes to OUT_DIR: glue_summary.csv (early vs late values per axis), glue_accuracy_correlations.csv (Table-1 style),
 glue_vs_examples.png. Uses record layer 33 (final layer, as in the paper) and labeling layers 8-33 (layer 0 excluded).
-Centre alignment is omitted (about -0.95 by construction for 2 classes); centre-axis alignment is disabled.
+Center alignment is omitted (about -0.95 by construction for 2 classes); center-axis alignment is disabled.
 numpy/pandas/matplotlib only.
 
 Usage: python -m analysis.glue_compare --geom_dir <dir with glue CSVs> --exp_dir <experiment dir with scores_*.npz>

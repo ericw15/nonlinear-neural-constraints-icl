@@ -330,7 +330,7 @@ def analyze_glue_per_icl_example(all_hiddens, labels, target_layer, record_layer
 def compute_icl_glue_csvs(save_dir: Path, axes_file: list[str], out_dir: Path | None = None,
                           overwrite: bool = False, target_layers: list[int] | None = None, **glue_kw):
     """Per-(axis x target_layer) GLUE CSVs. Reads experiment outputs from save_dir and writes to
-    out_dir/geometry/ (default save_dir), so another run's results can be analysed without writing into it."""
+    out_dir/geometry/ (default save_dir), so another run's results can be analyzed without writing into it."""
     out_geom = (out_dir or save_dir) / "geometry"
     os.makedirs(out_geom, exist_ok=True)
     store = ExperimentStore(save_dir)

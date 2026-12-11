@@ -9,7 +9,7 @@ Layers listed in --exclude_layers are dropped (default: 0, see the layer-0 note 
 XOR is not clean there because PC1 is skewed). The kept layers are written in the figure title.
 
 An optional baseline directory (e.g. linear-task results from another run) can be overlaid with --baseline_dir; its axes
-are drawn with the usual LR=red / PC=viridis colours, the main-directory axes in black/grey.
+are drawn with the usual LR=red / PC=viridis colors, the main-directory axes in black/gray.
 
 Needs only numpy/matplotlib/scipy (no torch), so it runs on the login node.
 
@@ -64,7 +64,7 @@ def _summary_row(name, acc):
     return f"{name:18s} n_exp={e:3d}  first 50 ex: {stat(slice(0, 50))}   last 100 ex: {stat(slice(-100, None))}"
 
 
-def pc_colours(axes):
+def pc_colors(axes):
     cmap = plt.get_cmap("viridis_r")
     pcs = [a for a in axes if a.startswith("pcascore_pc")]
     cols = {a: cmap(i / max(len(pcs) - 1, 1)) for i, a in enumerate(pcs)}
@@ -93,9 +93,9 @@ def main():
     exp_dir = args.exp_dir or get_experiment_dir(model_name, model_name, args.dataset)
     out = args.out or (exp_dir / "icl_accuracy.png")
 
-    series, layers_note = [], None            # (label, colour, acc(E,N), linestyle)
+    series, layers_note = [], None            # (label, color, acc(E,N), linestyle)
     if args.baseline_dir:
-        cols = pc_colours(args.baseline_axes)
+        cols = pc_colors(args.baseline_axes)
         for ax_ in args.baseline_axes:
             if not (args.baseline_dir / f"scores_{ax_}.npz").exists():
                 print(f"[skip] baseline axis {ax_}: no scores file in {args.baseline_dir}")
@@ -116,11 +116,11 @@ def main():
         print(_summary_row(label, acc))
 
     fig, ax = plt.subplots(figsize=(4.2, 2.8), dpi=200)
-    for label, colour, acc, ls in series:
+    for label, color, acc, ls in series:
         x = np.arange(acc.shape[1])
-        plot_line_with_band(ax, x, acc.mean(axis=0), _sem(acc), color=colour, smooth_window=args.smooth,
-                            lw=2.0 if colour in main_cols else 1.2)
-        ax.plot([], [], color=colour, lw=2.0, label=label)
+        plot_line_with_band(ax, x, acc.mean(axis=0), _sem(acc), color=color, smooth_window=args.smooth,
+                            lw=2.0 if color in main_cols else 1.2)
+        ax.plot([], [], color=color, lw=2.0, label=label)
     ax.axhline(0.5, color="gray", ls=":", lw=0.8)
     ax.set_xlabel("Number of examples"); ax.set_ylabel("Accuracy (vs shown label)")
     ax.set_title(f"layers {layers_note}, band = ±1 SEM over {n_main} experiments", fontsize=7)
